@@ -14,6 +14,15 @@ Numbers link to the issue or pull request on GitHub; entries without a number pr
   Schneider engineering station's 123,529 UMAS requests to its PLC in a public capture) raised no finding at all.
   Flows already in NetBox keep their access until the next import.
 
+### Features
+
+- **`ot_demo --capture`**: a demo site imported from a real capture, the network trace of the DFRWS 2023
+  Forensic Challenge "The Troubled Elevator" (DFRWS; SAFE Lab, Virginia Commonwealth University; Apache-2.0),
+  as Malcolm's Zeek and the importer read it: three stations sending Schneider programming requests to the
+  elevator's PLC. The observation files ship in `netbox_ot/data/demo/dfrws-2023-elevator/` with a NOTICE; the
+  bench regenerates them. `--capture --delete` removes the site
+  ([#69](https://github.com/Packetflow-be/netbox-ot/pull/69)).
+
 ### Enhancements
 
 - **Access class *unclassified*** ([#67](https://github.com/Packetflow-be/netbox-ot/issues/67)): a request of an
@@ -35,6 +44,25 @@ Numbers link to the issue or pull request on GitHub; entries without a number pr
 - **BACnet acks and errors counted as requests**: a response on the originator's side (`SIMPLE_ACK` to a
   WriteProperty, `ERROR_PDU` to a ReinitializeDevice, `read-property-multiple-ack` in `bacnet_property.log`) counted
   as a request, sometimes as a write or control. ACK, error, reject and abort PDUs are skipped.
+
+### Documentation
+
+- **The demo plant** ([docs/demo.md](https://github.com/Packetflow-be/netbox-ot/blob/main/docs/demo.md)): what is in
+  the public demo and `ot_demo`, drawn level by level (zones and conduits, network and cabling, the machine, the
+  controllers and fieldbus, the flows into the line, remote access, monitoring, the capture site), with the
+  lifecycle and inventory data, the risk assessments and what is wrong in the plant on purpose
+  ([#69](https://github.com/Packetflow-be/netbox-ot/pull/69)).
+- **Using netbox-ot with Malcolm**: [docs/malcolm.md](https://github.com/Packetflow-be/netbox-ot/blob/main/docs/malcolm.md)
+  covers where Malcolm keeps its Zeek logs and how to import them, installing netbox-ot as one of Malcolm's custom
+  plugins, and the current status: Malcolm v26.10.0 ships NetBox 4.6.10, so netbox-ot does not load there until
+  Malcolm moves to 4.7 ([#69](https://github.com/Packetflow-be/netbox-ot/pull/69)).
+
+### CI
+
+- **Malcolm workflow** ([#69](https://github.com/Packetflow-be/netbox-ot/pull/69)): netbox-ot installed by Malcolm's
+  own plugin installer in Malcolm's NetBox image (as released, and built on NetBox 4.7), and a **bench**: five public
+  ICS captures, credited in `.github/bench/`, run through Malcolm's Zeek image and imported, with the per-protocol
+  counts, unclassified functions, flows and findings compared to recorded results.
 
 ## 0.7.2 (2026-11-19)
 
