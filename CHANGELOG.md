@@ -95,7 +95,7 @@ NetBox and on Malcolm's Zeek, and `ot_demo --capture` adds a site from a real ca
   ([#69](https://github.com/Packetflow-be/netbox-ot/pull/69)).
 - **Using netbox-ot with Malcolm**: [docs/malcolm.md](https://github.com/Packetflow-be/netbox-ot/blob/main/docs/malcolm.md)
   covers where Malcolm keeps its Zeek logs and how to import them, installing netbox-ot as one of Malcolm's custom
-  plugins, and the current status: Malcolm v26.10.0 ships NetBox 4.6.10, so netbox-ot does not load there until
+  plugins, and the current status: Malcolm v26.10.0 and v26.12.0 ship NetBox 4.6.10, so netbox-ot does not load there until
   Malcolm moves to 4.7 ([#69](https://github.com/Packetflow-be/netbox-ot/pull/69)).
 
 ### CI

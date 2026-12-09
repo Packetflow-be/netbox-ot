@@ -7,6 +7,14 @@
       },
       "unclassified": {}
     },
+    "iec-104": {
+      "requests": 26376,
+      "access": {
+        "other": 8773,
+        "read": 17603
+      },
+      "unclassified": {}
+    },
     "ntp": {
       "requests": 5,
       "access": {
@@ -27,16 +35,9 @@
       }
     },
     "port scan": {
-      "requests": 532,
+      "requests": 529,
       "access": {
-        "no function": 532
-      },
-      "unclassified": {}
-    },
-    "spicy_iec104": {
-      "requests": 5,
-      "access": {
-        "no function": 5
+        "no function": 529
       },
       "unclassified": {}
     },
