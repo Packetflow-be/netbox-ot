@@ -87,7 +87,7 @@ station at .30 in *Cell A (supervisory)*, so their reads and writes to the PLCs 
 | `enip` (ICSNPP) | EtherNet/IP | `enip_command` | `is_orig`; not a *Send RR Data* or *Send Unit Data* on a connection `cip` has requests for (the CIP request it carries already counts) |
 | `dnp3` (Zeek) | DNP3 | `fc_request` | `fc_request` set (an unsolicited response has none) |
 | `dnp3_control` (ICSNPP) | DNP3 | `function_code` | `is_orig`, on a connection `dnp3` has no requests for (it details the same SELECT or OPERATE) |
-| `bacnet`, `bacnet_property`, `bacnet_device_control` (ICSNPP) | BACnet/IP | `pdu_service` | not an ACK, error, reject or abort PDU, nor a service named `...-ack` or `ERROR: ...`; from either side (see below) |
+| `bacnet`, `bacnet_property`, `bacnet_device_control` (ICSNPP) | BACnet/IP | `pdu_service` | not an ACK, error, reject or abort PDU, nor a service named `...-ack` or `ERROR: ...`, nor a device-control line with a `result` (the response); from either side (see below) |
 | `opcua_binary` (ICSNPP) | OPC UA | `req_identifier_str`, else the message type; *Undecoded message* for a service message the parser could not read (an encrypted session) | every record |
 | `omron_fins_general` (ICSNPP) | Omron FINS | `command_code` | `icf_data_type` = Command |
 | `hart_ip_general` (ICSNPP) | HART-IP | none | every record |

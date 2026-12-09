@@ -71,8 +71,8 @@ def _from_orig(record):
 
 def _bacnet_request(record):
     # bacnet.log names a response by its PDU type; bacnet_property.log only by the service ("read-property-ack",
-    # "ERROR: read_property")
-    if record.get('pdu_type') in BACNET_RESPONSES:
+    # "ERROR: read_property"); bacnet_device_control.log logs it under the request's service, with a result
+    if record.get('pdu_type') in BACNET_RESPONSES or record.get('result') is not None:
         return False
     service = str(record.get('pdu_service') or '').strip().lower()
     if service.endswith('-ack') or service.startswith(('error', 'reject', 'abort')):

@@ -249,9 +249,15 @@ class CaptureBenchFindingsTest(SimpleTestCase):
              'pdu_service': 'read_property'},
             {'id.orig_p': 47808, 'id.resp_p': 47808, 'is_orig': False, 'pdu_type': 'COMPLEX_ACK',
              'pdu_service': 'read_property'},
+        ], 'bacnet_device_control': [
+            {'id.orig_p': 47808, 'id.resp_p': 47808, 'is_orig': True, 'pdu_service': 'reinitialize_device'},
+            # The response carries the request's service and a result
+            {'id.orig_p': 47808, 'id.resp_p': 47808, 'is_orig': False, 'pdu_service': 'reinitialize_device',
+             'result': 'SUCCESS'},
         ]})
         self.assertEqual(requests, {(self.ORIG, self.RESP, 'bacnet', 'read_property', 47808): 1,
-                                    (self.RESP, self.ORIG, 'bacnet', 'read_property', 47808): 1})
+                                    (self.RESP, self.ORIG, 'bacnet', 'read_property', 47808): 1,
+                                    (self.ORIG, self.RESP, 'bacnet', 'reinitialize_device', 47808): 1})
 
     def test_dnp3_control_counts_once_and_unsolicited_responses_are_not_requests(self):
         requests = self._requests({

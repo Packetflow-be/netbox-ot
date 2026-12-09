@@ -217,6 +217,8 @@ OMRON_FINS = _table(
            'Parameter Area Clear', 'Clock Write', 'Data Link Table Write', 'Program Area Protect',
            'Program Area Protect Clear', 'Error Log Clear', 'Name Set', 'Name Delete',
            'Memory Area File Transfer', 'Parameter Area File Transfer', 'Parameter Area File Transer',
+           # One code that reads or clears the messages: counted as the change it can make
+           'Message Read | Message Clear | FAL/FALS Read', 'Volume Label Create Delete', '0920', '2206',
            '0102', '0103', '0105', '0202', '0203', '0221', '0301', '0302', '0702', '2103', '220A', '220B',
            '2601', '2602'),
     # Taking the access right by force cuts off the client that holds it
