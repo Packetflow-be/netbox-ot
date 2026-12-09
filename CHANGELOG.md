@@ -6,7 +6,8 @@ Numbers link to the issue or pull request on GitHub; entries without a number pr
 ## 0.8.0 (2026-11-20)
 
 Minor release with one breaking change, enhancements, fixes and new features: the importer fails closed on
-requests it cannot classify and counts Zeek 8/9 Modbus and BACnet correctly, netbox-ot is tested inside Malcolm's
+requests it cannot classify, reads IEC 104 and Logix tag services, and counts Modbus, BACnet, DNP3, EtherNet/IP
+and PROFINET requests once and from their sender, netbox-ot is tested inside Malcolm's
 NetBox and on Malcolm's Zeek, and `ot_demo --capture` adds a site from a real capture. No migrations.
 
 ### Breaking Changes
@@ -39,6 +40,20 @@ NetBox and on Malcolm's Zeek, and `ot_demo --capture` adds a site from a real ca
   inside a zone counts unclassified requests and their senders too.
 - **Zeek: encrypted OPC UA** is no longer invisible: a service message the ICSNPP parser could not read (a
   SignAndEncrypt session) counts as the function *Undecoded message*, which is unclassified.
+- **Zeek: IEC 60870-5-104** ([#70](https://github.com/Packetflow-be/netbox-ot/issues/70)): the command logs of
+  [spicy-iec104](https://github.com/cert-lv/spicy-iec104), the parser in Malcolm's Zeek image, count as requests
+  with their ASDU type (`C_SC_NA_1` single command: control, `C_IC_NA_1` interrogation: read, ...), and conn.log's
+  `spicy_iec104` service is IEC 104. Industroyer2's breaker commands now show as control.
+- **Zeek: names ICSNPP writes** ([#67](https://github.com/Packetflow-be/netbox-ot/issues/67)): EtherNet/IP
+  *Get/Set Attributes Single* (ICSNPP's plural), CIP File object up- and downloads and the Modbus object's
+  services; S7comm PLC Control services (*PLC Start / Stop* control, *Activates a PLC module* and *PLC Copy Ram
+  to Rom* program); Omron FINS program area protection, file and memory transfers, file copy and rename, data
+  link tables, error clearing and the forced access right; PROFINET IO-CM operations (*Read*, *Write*, *Connect*,
+  *Release*, *Control*), which had no table.
+- **Zeek: Logix tag services** ([#67](https://github.com/Packetflow-be/netbox-ot/issues/67)): ICSNPP logs CIP
+  services above 0x31 as `unknown` when it has no table for the class, which includes every ControlLogix tag
+  read and write by name. The importer names them from `cip_service_code` (0x4c *Read Tag*, 0x4d *Write Tag*,
+  ...); any other is *Service 0x4b, class 0x67* and stays unclassified.
 
 ### Fixes
 
@@ -48,6 +63,23 @@ NetBox and on Malcolm's Zeek, and `ot_demo --capture` adds a site from a real ca
 - **BACnet acks and errors counted as requests**: a response on the originator's side (`SIMPLE_ACK` to a
   WriteProperty, `ERROR_PDU` to a ReinitializeDevice, `read-property-multiple-ack` in `bacnet_property.log`) counted
   as a request, sometimes as a write or control. ACK, error, reject and abort PDUs are skipped.
+- **Zeek: requests counted twice or in the wrong direction**
+  ([#67](https://github.com/Packetflow-be/netbox-ot/issues/67), [#73](https://github.com/Packetflow-be/netbox-ot/pull/73)):
+  - an EtherNet/IP request counted once as ENIP *Send RR Data* and once as its CIP service: the encapsulation
+    no longer counts on a connection with CIP requests;
+  - a DNP3 SELECT or OPERATE counted in `dnp3.log` and again in ICSNPP's `dnp3_control.log`, and an unsolicited
+    response counted as a request without a function: each now counts once, and unsolicited responses not at all;
+  - BACnet/IP requests sent by the side Zeek calls the responder (47808 <-> 47808, whoever spoke first is the
+    originator) were dropped: they count, from their sender;
+  - PROFINET IO-CM counted every DCE/RPC packet (responses and fragment acknowledgements included) and read a
+    function field that does not exist: only requests count, with `operation_num`, and a device's own Control
+    request runs from the device.
+- **Zeek: mid-stream sessions** ([#67](https://github.com/Packetflow-be/netbox-ot/issues/67)): a TCP session the
+  capture saw only mid-stream (`OTH`) was taken as unanswered, so the PLC's open port and the connection-only
+  traffic of a running plant were lost. It counts as answered when the responder sent data.
+- **Zeek: conn-only fold across transports** ([#67](https://github.com/Packetflow-be/netbox-ot/issues/67)): a
+  `udp/502` connection between two hosts that also talk Modbus TCP was folded into Modbus TCP. The fold now
+  needs the same transport.
 - **CSV import with a column named by another attribute** ([#72](https://github.com/Packetflow-be/netbox-ot/pull/72)):
   a row with `site.slug` looked its zones and conduits up by the site's name, and one with `device.serial` or
   `device.id` looked the application service up by the device's name, so the row failed. These lookups now follow the

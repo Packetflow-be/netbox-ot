@@ -83,7 +83,8 @@ for addresses they see. They have not been tested together yet: use one of them 
 ## What Malcolm's Zeek sees
 
 Malcolm's Zeek image carries more parsers than a plain Zeek with ICSNPP, among them an IEC 60870-5-104 parser
-(`spicy-iec104`) and a PROFINET plugin. Layer-2 protocols (GOOSE, PROFINET RT/DCP) stay invisible to Zeek. The
+(`spicy-iec104`, whose command logs the importer reads: see [IEC 60870-5-104](zeek.md#what-is-read)) and a
+PROFINET plugin. Layer-2 protocols (GOOSE, PROFINET RT/DCP) stay invisible to Zeek. The
 bench below records, per Malcolm release, what the importer reads from each protocol and which functions it
 cannot classify yet.
 

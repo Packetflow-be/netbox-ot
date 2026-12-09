@@ -81,26 +81,42 @@ station at .30 in *Cell A (supervisory)*, so their reads and writes to the PLCs 
 |---|---|---|---|
 | `modbus` (Zeek) | Modbus TCP | `func` | `pdu_type` = REQ (Zeek 8 writes responses and exceptions on their own lines); every record without `pdu_type` |
 | `modbus_detailed`, `modbus_read_write_multiple_registers`, `modbus_mask_write_register` (ICSNPP) | Modbus TCP | `func` | `request_response` = REQUEST |
-| `s7comm` (ICSNPP) | S7comm | `subfunction_name` (a User-Data request: `Read SZL` in the group `CPU Functions`), else `function_name` | `is_orig` |
+| `s7comm` (ICSNPP) | S7comm | `subfunction_name` (a User-Data request: `Read SZL` in the group `CPU Functions`; a PLC Control job: `PLC Start / Stop`), else `function_name` | `is_orig` |
 | `s7comm_plus` (ICSNPP) | S7comm-plus | `function_name`, else `opcode_name` | `is_orig` |
-| `cip` (ICSNPP) | EtherNet/IP | `cip_service` | `direction` = request |
-| `enip` (ICSNPP) | EtherNet/IP | `enip_command` | `is_orig` |
-| `dnp3` (Zeek) | DNP3 | `fc_request` | every record |
-| `dnp3_control` (ICSNPP) | DNP3 | `function_code` | `is_orig` |
-| `bacnet`, `bacnet_property`, `bacnet_device_control` (ICSNPP) | BACnet/IP | `pdu_service` | `is_orig`, not an ACK, error, reject or abort PDU, nor a service named `...-ack` or `ERROR: ...` |
+| `cip` (ICSNPP) | EtherNet/IP | `cip_service`; for `unknown`, `cip_service_code` and `class_id` (see below) | `direction` = request |
+| `enip` (ICSNPP) | EtherNet/IP | `enip_command` | `is_orig`; not a *Send RR Data* or *Send Unit Data* on a connection `cip` has requests for (the CIP request it carries already counts) |
+| `dnp3` (Zeek) | DNP3 | `fc_request` | `fc_request` set (an unsolicited response has none) |
+| `dnp3_control` (ICSNPP) | DNP3 | `function_code` | `is_orig`, on a connection `dnp3` has no requests for (it details the same SELECT or OPERATE) |
+| `bacnet`, `bacnet_property`, `bacnet_device_control` (ICSNPP) | BACnet/IP | `pdu_service` | not an ACK, error, reject or abort PDU, nor a service named `...-ack` or `ERROR: ...`; from either side (see below) |
 | `opcua_binary` (ICSNPP) | OPC UA | `req_identifier_str`, else the message type; *Undecoded message* for a service message the parser could not read (an encrypted session) | every record |
 | `omron_fins_general` (ICSNPP) | Omron FINS | `command_code` | `icf_data_type` = Command |
 | `hart_ip_general` (ICSNPP) | HART-IP | none | every record |
-| `profinet_io_cm` (ICSNPP) | PROFINET (CM) | `operation_type` | every record |
+| `profinet_io_cm` (ICSNPP) | PROFINET (CM) | `operation_num` (`Connect`, `Write`, ...) | `packet_type` = Request, from `source_h` |
+| `iec104_write`, `iec104_read`, `iec104_query`, `iec104_ctrl`, `iec104_param` ([spicy-iec104](https://github.com/cert-lv/spicy-iec104), in Malcolm's Zeek) | IEC 60870-5-104 | `asdu_type` (`C_SC_NA_1`, ...) | every record: one per command, from the side that sent the command |
 | `mqtt_publish`, `mqtt_subscribe` (Zeek) | MQTT through a broker | `PUBLISH` and the topic | see below |
 | `conn` | from Zeek's payload detection (`service`), else none | none | see below |
 
 Every request runs from the connection's originator to its responder (`id.orig_h` -> `id.resp_h`, destination
-port `id.resp_p`). Functions are classified as read, write, control or program by the table in
-`netbox_ot/importers/functions.py`; the names above were checked against the ICSNPP parsers' own test
-output. A function the table does not have (Schneider UMAS as Modbus `PROGRAM_UNITY`, a CIP service ICSNPP logs as
-`unknown`, an *Undecoded message*) makes the flow *unclassified*: it counts as possibly changing its destination
-until someone decides it (see [Unclassified requests](access-map.md#unclassified-requests)).
+port `id.resp_p`), except where the sender's side says otherwise: BACnet/IP runs 47808 <-> 47808, so Zeek's
+originator is whoever spoke first and both sides send requests (`is_orig` says which); a PROFINET IO device sends
+its own *Control* request (ApplicationReady) to the controller (`source_h`); an IEC 104 line whose command the
+capture missed shows only the confirmation (`cot` Actcon or ActTerm), which came from the other side. Such
+requests run to the originator's port. Functions are classified as read, write, control or program by the table
+in `netbox_ot/importers/functions.py`; the names above were checked against the ICSNPP parsers' own test
+output. A function the table does not have (Schneider UMAS as Modbus `PROGRAM_UNITY`, an *Undecoded message*)
+makes the flow *unclassified*: it counts as possibly changing its destination until someone decides it (see
+[Unclassified requests](access-map.md#unclassified-requests)).
+
+**CIP services ICSNPP logs as `unknown`.** Services above 0x31 mean something per object class, and ICSNPP names
+only those of the classes in its table. ControlLogix and CompactLogix tag services address the tag by name, so the
+request has no class: the importer names them from the code (0x4c *Read Tag*, 0x4d *Write Tag*, 0x4e *Read
+Modify Write Tag*, 0x52/0x53 fragmented, 0x55 *Get Instance Attribute List*; also on the Symbol object 0x6b, and
+0x4c on the Template object 0x6c is *Read Template*). Any other is *Service 0x4b, class 0x67* (here *Execute PCCC*,
+which carries a PLC-5/SLC command of its own) and stays unclassified.
+
+**IEC 60870-5-104.** Plain Zeek and the zkg packages have no IEC 104 parser; Malcolm's Zeek image carries
+spicy-iec104, and so does a Zeek with that package installed. Without it, IEC 104 is a `tcp/2404` flow with no
+functions.
 
 **OPC UA Reverse Connect.** When the originator of an OPC UA connection sent a ReverseHello (`RHE`), the server
 opened the connection and the client sends the requests over it. Those records then count the other way round:
@@ -119,14 +135,17 @@ From `conn.log`, a connection that no protocol log covers becomes a request with
 from the payload (`rdp`, `ssh`, `ssl`, `modbus`, ...) or, when Zeek identified nothing, `tcp/<port>`: the
 port is kept, no protocol is guessed from it. A TCP connection that was never answered (`S0`, `REJ`, ...) is
 skipped, and so is one that was answered but carried no data either way (a SYN scan's handshake); one-way UDP
-(syslog, SNMP traps) counts. The ports of answered TCP connections become the responder's open ports.
+(syslog, SNMP traps) counts. A session the capture saw only mid-stream (`OTH`: a long-lived Modbus or
+EtherNet/IP connection on a running plant) counts as answered when the responder sent data. The ports of answered
+TCP connections become the responder's open ports.
 Multicast and broadcast destinations and IPv6 addresses are skipped.
 
 Two cases are folded so they do not make a misleading flow, per source, destination and port:
 
-- the same two hosts have protocol-log requests on that port: the other connections are that protocol's too
-  (COTP connects and S7 acknowledgements to a PLC on tcp/102 that carry no S7 request), and count under it
-  instead of becoming a second, unidentified flow next to the S7comm one;
+- the same two hosts have protocol-log requests on that port, over the same transport: the other connections are
+  that protocol's too (COTP connects and S7 acknowledgements to a PLC on tcp/102 that carry no S7 request), and
+  count under it instead of becoming a second, unidentified flow next to the S7comm one (a `udp/502` connection
+  next to Modbus TCP stays its own flow);
 - most connections stayed unidentified and Zeek's payload detection named a service on a tenth of them or
   fewer: the guess is not trusted ("smb" on 2 of 217 Telnet connections on tcp/23), they count as `tcp/<port>`.
 
