@@ -133,9 +133,22 @@ class SLVectorField(forms.CharField):
 
 
 
+def _related_filter(form, path, field_name, value):
+    """
+    Filter parameters for objects related through `path` to the object that CSV column `field_name` names by `value`.
+
+    The column header may name another attribute than the field's default (`site.slug`, `device.id`). NetBox 4.7.7
+    resolves such a reference with the requesting user's view permissions (`get_related_filter`); older releases
+    compare the attribute itself.
+    """
+    if hasattr(form, 'get_related_filter'):
+        return form.get_related_filter(path, field_name, value)
+    return {f'{path}__{form.fields[field_name].to_field_name or "pk"}': value}
+
+
 def _scope_zones_to_site(form, data, fields):
     """Zone names are unique per site: look CSV zone names up within the row's site (or among zones without one)."""
-    params = {'site__name': data.get('site')} if data.get('site') else {'site__isnull': True}
+    params = _related_filter(form, 'site', 'site', data['site']) if data.get('site') else {'site__isnull': True}
     for field in fields:
         form.fields[field].queryset = form.fields[field].queryset.filter(**params)
 
@@ -1046,11 +1059,9 @@ class IndustrialServiceImportForm(PrimaryModelImportForm):
         super().__init__(data, *args, **kwargs)
         if data and (data.get('device') or data.get('virtual_machine')):
             # Service names are only unique per device or VM
-            if data.get('device'):
-                services = Service.objects.filter(device__name=data.get('device'))
-            else:
-                services = Service.objects.filter(virtual_machine__name=data.get('virtual_machine'))
-            self.fields['service'].queryset = services
+            parent = 'device' if data.get('device') else 'virtual_machine'
+            params = _related_filter(self, parent, parent, data[parent])
+            self.fields['service'].queryset = self.fields['service'].queryset.filter(**params)
 
 
 class IndustrialServiceFilterForm(PrimaryModelFilterSetForm):

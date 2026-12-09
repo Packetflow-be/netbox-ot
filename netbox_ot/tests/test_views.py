@@ -4,10 +4,11 @@ from django.test import override_settings
 from django.urls import reverse
 
 from dcim.models import Site
+from ipam.models import Service
 from tenancy.models import Contact
 from utilities.testing import TestCase, ViewTestCases, create_tags, create_test_device
 
-from netbox_ot.models import Conduit, Flow, FlowHop, RiskAssessment, Zone
+from netbox_ot.models import Conduit, Flow, FlowHop, IndustrialService, RiskAssessment, Zone
 
 
 class PluginURLMixin:
@@ -409,3 +410,45 @@ class ChecksAndRegisterViewTest(TestCase):
         lines = response.content.decode().splitlines()
         self.assertTrue(lines[0].startswith('zone,type,purdue_level'))
         self.assertTrue(any(line.startswith('Cell,OT,1') for line in lines))
+
+
+class CSVAttributeReferenceTest(TestCase):
+    """
+    A CSV column header may name another attribute than the default (`site.slug`, `device.serial`). The lookups that
+    depend on that column (zones within the row's site, the application service of the row's device) follow it.
+    """
+    user_permissions = (
+        'netbox_ot.add_zone', 'netbox_ot.view_zone', 'netbox_ot.add_industrialservice',
+        'netbox_ot.view_industrialservice', 'dcim.view_site', 'dcim.view_device', 'ipam.view_service',
+    )
+
+    @classmethod
+    def setUpTestData(cls):
+        site_1 = Site.objects.create(name='Site 1', slug='site-1')
+        site_2 = Site.objects.create(name='Site 2', slug='site-2')
+        # The same zone name on two sites: the parent must come from the row's site
+        Zone.objects.create(name='Cell', slug='cell-1', site=site_1, purdue_level='1')
+        Zone.objects.create(name='Cell', slug='cell-2', site=site_2, purdue_level='1')
+        cls.plc = create_test_device('plc-1', site=site_1)
+        cls.plc.serial = 'SN-0001'
+        cls.plc.save()
+        other = create_test_device('plc-2', site=site_1)
+        # The same service name on two devices: the service must be the row's device's
+        cls.modbus = Service.objects.create(parent=cls.plc, name='Modbus', port_mappings=['tcp/502'])
+        Service.objects.create(parent=other, name='Modbus', port_mappings=['tcp/502'])
+
+    def _import(self, model, csv):
+        url = reverse(f'plugins:netbox_ot:{model}_bulk_import')
+        return self.client.post(url, {'data': csv, 'format': 'csv', 'csv_delimiter': ','})
+
+    def test_zone_parent_within_site_by_slug(self):
+        response = self._import('zone', 'name,slug,site.slug,parent\nLine,line,site-2,Cell')
+        self.assertHttpStatus(response, 302)
+        self.assertEqual(Zone.objects.get(slug='line').parent.slug, 'cell-2')
+
+    def test_service_of_device_by_serial(self):
+        response = self._import(
+            'industrialservice', 'device.serial,protocol,role,service\nSN-0001,modbus-tcp,server,Modbus')
+        self.assertHttpStatus(response, 302)
+        svc = IndustrialService.objects.get(protocol='modbus-tcp')
+        self.assertEqual((svc.device, svc.service), (self.plc, self.modbus))
