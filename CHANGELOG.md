@@ -48,6 +48,11 @@ NetBox and on Malcolm's Zeek, and `ot_demo --capture` adds a site from a real ca
 - **BACnet acks and errors counted as requests**: a response on the originator's side (`SIMPLE_ACK` to a
   WriteProperty, `ERROR_PDU` to a ReinitializeDevice, `read-property-multiple-ack` in `bacnet_property.log`) counted
   as a request, sometimes as a write or control. ACK, error, reject and abort PDUs are skipped.
+- **CSV import with a column named by another attribute** ([#72](https://github.com/Packetflow-be/netbox-ot/pull/72)):
+  a row with `site.slug` looked its zones and conduits up by the site's name, and one with `device.serial` or
+  `device.id` looked the application service up by the device's name, so the row failed. These lookups now follow the
+  column's attribute, and on NetBox 4.7.7 resolve it with the user's view permissions, as NetBox's own import forms
+  do. Tested on NetBox 4.7.7.
 
 ### Documentation
 
