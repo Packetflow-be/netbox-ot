@@ -1,12 +1,12 @@
 {
   "parse": {
     "bacnet-ip": {
-      "requests": 13521,
+      "requests": 13537,
       "access": {
-        "control": 505,
+        "control": 504,
         "other": 18,
         "program": 64,
-        "read": 12907,
+        "read": 12924,
         "write": 27
       },
       "unclassified": {}
@@ -19,10 +19,9 @@
       "unclassified": {}
     },
     "dnp3": {
-      "requests": 635,
+      "requests": 339,
       "access": {
-        "control": 509,
-        "no function": 29,
+        "control": 242,
         "read": 97
       },
       "unclassified": {}
@@ -35,17 +34,14 @@
       "unclassified": {}
     },
     "ethernet-ip": {
-      "requests": 694,
+      "requests": 558,
       "access": {
         "no function": 1,
-        "other": 178,
+        "other": 42,
         "read": 513,
-        "unclassified": 1,
-        "write": 1
+        "write": 2
       },
-      "unclassified": {
-        "Set Attributes Single": 1
-      }
+      "unclassified": {}
     },
     "genisys_tcp": {
       "requests": 1,
@@ -87,36 +83,20 @@
     "omron-fins": {
       "requests": 105,
       "access": {
-        "control": 10,
+        "control": 14,
         "no function": 2,
-        "program": 6,
-        "read": 43,
-        "unclassified": 36,
-        "write": 8
+        "other": 4,
+        "program": 10,
+        "read": 54,
+        "write": 21
       },
-      "unclassified": {
-        "Error Clear": 3,
-        "Message Read | Message Clear | FAL/FALS Read": 3,
-        "Connection Data Read": 2,
-        "Volume Label Create Delete": 2,
-        "Access Right Acquire": 1,
-        "Access Right Forced Acquire": 1,
-        "Access Right Release": 1,
-        "Broadcast Test Data Send": 1,
-        "Broadcast Test Results Read": 1,
-        "Data Link Status Read": 1,
-        "Data Link Table Read": 1,
-        "Data Link Table Write": 1,
-        "Loop Back Test": 1,
-        "Program Area Protect": 1,
-        "Program Area Protect Clear": 1
-      }
+      "unclassified": {}
     },
     "opc-ua": {
-      "requests": 682,
+      "requests": 692,
       "access": {
         "control": 5,
-        "no function": 131,
+        "no function": 141,
         "other": 134,
         "read": 380,
         "unclassified": 2,
@@ -127,9 +107,13 @@
       }
     },
     "profinet": {
-      "requests": 1961,
+      "requests": 1077,
       "access": {
-        "no function": 1961
+        "control": 345,
+        "no function": 97,
+        "other": 301,
+        "read": 22,
+        "write": 312
       },
       "unclassified": {}
     },
@@ -150,17 +134,13 @@
     "s7comm": {
       "requests": 59,
       "access": {
-        "control": 1,
+        "control": 3,
         "other": 3,
+        "program": 1,
         "read": 41,
-        "unclassified": 3,
         "write": 11
       },
-      "unclassified": {
-        "Compress PLC memory": 1,
-        "PLC Copy Ram to Rom": 1,
-        "PLC Start / Stop": 1
-      }
+      "unclassified": {}
     },
     "s7comm-plus": {
       "requests": 34,
@@ -171,9 +151,9 @@
       "unclassified": {}
     },
     "synchrophasor_tcp": {
-      "requests": 10,
+      "requests": 11,
       "access": {
-        "no function": 10
+        "no function": 11
       },
       "unclassified": {}
     },
@@ -192,13 +172,20 @@
       "unclassified": {}
     },
     "tcp/1153": {
-      "requests": 9,
+      "requests": 11,
       "access": {
-        "no function": 9
+        "no function": 11
       },
       "unclassified": {}
     },
     "tcp/12345": {
+      "requests": 1,
+      "access": {
+        "no function": 1
+      },
+      "unclassified": {}
+    },
+    "tcp/36835": {
       "requests": 1,
       "access": {
         "no function": 1
@@ -213,6 +200,20 @@
       "unclassified": {}
     },
     "tcp/4840": {
+      "requests": 1,
+      "access": {
+        "no function": 1
+      },
+      "unclassified": {}
+    },
+    "tcp/49154": {
+      "requests": 1,
+      "access": {
+        "no function": 1
+      },
+      "unclassified": {}
+    },
+    "tcp/49155": {
       "requests": 1,
       "access": {
         "no function": 1

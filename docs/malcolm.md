@@ -13,6 +13,7 @@ map), supplier access paths and the checks. Its importer reads the Zeek logs Mal
 | Malcolm | Its NetBox | netbox-ot in Malcolm's NetBox |
 |---|---|---|
 | v26.10.0 (29 October 2026) | 4.6.10 | Does not load: netbox-ot needs NetBox 4.7 |
+| v26.12.0 (4 December 2026) | 4.6.10 | Does not load: netbox-ot needs NetBox 4.7 (CI's build of its NetBox image on 4.7 passes) |
 
 netbox-ot builds on NetBox 4.7's application services (port mappings), so it does not run on 4.6. Malcolm has
 moved to a new NetBox minor release three to four months after it came out (4.5 and 4.6 in 2026); NetBox 4.7
@@ -83,7 +84,8 @@ for addresses they see. They have not been tested together yet: use one of them 
 ## What Malcolm's Zeek sees
 
 Malcolm's Zeek image carries more parsers than a plain Zeek with ICSNPP, among them an IEC 60870-5-104 parser
-(`spicy-iec104`) and a PROFINET plugin. Layer-2 protocols (GOOSE, PROFINET RT/DCP) stay invisible to Zeek. The
+(`spicy-iec104`, whose command logs the importer reads: see [IEC 60870-5-104](zeek.md#what-is-read)) and a
+PROFINET plugin. Layer-2 protocols (GOOSE, PROFINET RT/DCP) stay invisible to Zeek. The
 bench below records, per Malcolm release, what the importer reads from each protocol and which functions it
 cannot classify yet.
 

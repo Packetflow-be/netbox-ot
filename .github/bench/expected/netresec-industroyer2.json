@@ -1,9 +1,10 @@
 {
   "parse": {
-    "spicy_iec104": {
-      "requests": 3,
+    "iec-104": {
+      "requests": 71,
       "access": {
-        "no function": 3
+        "control": 68,
+        "read": 3
       },
       "unclassified": {}
     }

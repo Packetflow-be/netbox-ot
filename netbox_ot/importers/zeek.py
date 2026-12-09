@@ -6,17 +6,25 @@ import like any other source. No database access here: zones come in as a ZoneMa
   logs      *.log and *.log.gz, Zeek TSV or JSON lines, rotated files included (conn.00:00:00-01:00:00.log.gz).
             The stream name is the file name up to the first dot.
   requests  from the protocol logs listed in STREAMS: one per request (responses are skipped: Zeek's Modbus
-            responses and exceptions by pdu_type, BACnet acks and errors by PDU type or service name), from the
-            connection's originator to its responder (id.orig_h -> id.resp_h, port id.resp_p), with the function
-            the parser names (Modbus function, S7 function, CIP service, DNP3 function code, ...). An OPC UA
-            service message the parser could not read (an encrypted session) is the function "Undecoded message".
+            responses and exceptions by pdu_type, BACnet acks and errors by PDU type or service name, PROFINET
+            responses by packet type, DNP3 unsolicited responses), from the connection's originator to its
+            responder (id.orig_h -> id.resp_h, port id.resp_p), with the function the parser names (Modbus
+            function, S7 function, CIP service, DNP3 function code, IEC 104 ASDU type, ...). Where either side
+            sends requests on one "connection" (BACnet/IP 47808 <-> 47808, a PROFINET device's own Control request,
+            an IEC 104 command from the responder), the sender's side decides the direction. A request that two
+            logs record is counted once (SUPPLEMENTS: an ENIP Send RR Data and its CIP service, dnp3.log and
+            ICSNPP's dnp3_control.log). A CIP service ICSNPP logs as "unknown" is named from its code: a Logix
+            tag service ("Write Tag"), or "Service 0x4b, class 0x67". An OPC UA service message the parser could
+            not read (an encrypted session) is the function "Undecoded message".
   conn.log  connections whose uid has no protocol-log request: the protocol Zeek identified from the payload
             (the "service" field: rdp, ssh, ssl, modbus, ...), or else "tcp/<port>" (not identified; no protocol
             is guessed from the port). TCP attempts that were never answered (S0, REJ, ...) are skipped, and so
-            are answered TCP connections that carried no data (probes); one-way UDP counts. Answered TCP ports
-            become the responder's open ports. Connections on a port where the same two hosts have protocol-log
-            requests count under that protocol (COTP-only connections next to S7comm); a service Zeek guessed on
-            a small minority of a port's connections joins the unidentified rest (see _fold_conn_only).
+            are answered TCP connections that carried no data (probes); one-way UDP counts, and so does a TCP
+            session seen only mid-stream (OTH) in which the responder sent data. Answered TCP ports become the
+            responder's open ports. Connections on a port where the same two hosts have protocol-log requests
+            over the same transport count under that protocol (COTP-only connections next to S7comm); a service
+            Zeek guessed on a small minority of a port's connections joins the unidentified rest (see
+            _fold_conn_only).
   scans     a source that tried SCAN_PORTS or more TCP ports, at most SCAN_DATA_SHARE of them with data, is
             reported in the summary ("scans", per source and destination zone); what it reached with only
             conn.log to show for it becomes one request "port scan" per destination, without ports.
@@ -53,29 +61,68 @@ def _modbus_request(record):
     return record.get('pdu_type') in (None, 'REQ')
 
 
+# A request predicate returns this when the request went from the connection's responder to its originator
+REVERSED = 'reversed'
+
+
+def _from_orig(record):
+    return True if record.get('is_orig') in ('T', True) else REVERSED
+
+
 def _bacnet_request(record):
     # bacnet.log names a response by its PDU type; bacnet_property.log only by the service ("read-property-ack",
-    # "ERROR: read_property")
-    if record.get('is_orig') not in ('T', True) or record.get('pdu_type') in BACNET_RESPONSES:
+    # "ERROR: read_property"); bacnet_device_control.log logs it under the request's service, with a result
+    if record.get('pdu_type') in BACNET_RESPONSES or record.get('result') is not None:
         return False
     service = str(record.get('pdu_service') or '').strip().lower()
-    return not (service.endswith('-ack') or service.startswith(('error', 'reject', 'abort')))
+    if service.endswith('-ack') or service.startswith(('error', 'reject', 'abort')):
+        return False
+    # BACnet/IP runs 47808 <-> 47808: Zeek's originator is whoever spoke first, and both sides send requests
+    return _from_orig(record)
+
+
+def _dnp3_request(record):
+    # dnp3.log has one line per request and its reply; an unsolicited response has no request
+    return record.get('fc_request') is not None
+
+
+def _profinet_request(record):
+    # A DCE/RPC request (not a response, ping or fragment acknowledgement). An IO device also sends its own
+    # requests to the controller (Control: ApplicationReady), over the same "connection" Zeek opened for the first
+    if record.get('packet_type') != 'Request':
+        return False
+    sender = record.get('source_h')
+    return REVERSED if sender and sender == record.get('id.resp_h') else True
+
+
+# IEC 104 causes of transmission that confirm or end a command: the command itself went the other way
+IEC104_CONFIRMATIONS = {'actcon', 'deactcon', 'actterm'}
+
+
+def _iec104_command(record):
+    # spicy-iec104 writes one line per command transaction, from the side that sent the line's first ASDU: the
+    # command (cot Act, Deact, Req), or only its confirmation when the capture missed the command
+    confirmation = str(record.get('cot') or '').rsplit('::', 1)[-1].lower() in IEC104_CONFIRMATIONS
+    from_orig = record.get('is_orig') in ('T', True)
+    return True if from_orig != confirmation else REVERSED
 
 
 # Protocol logs: stream -> (protocol name for the importer, function fields in order of preference,
-# how to tell a request: (field, values), a function of the record, or None when every record is a request)
+# how to tell a request: (field, values), a function of the record (True, False or REVERSED), or None when every
+# record is a request)
 STREAMS = {
     'modbus': ('modbus', ('func',), _modbus_request),
     'modbus_detailed': ('modbus', ('func',), ('request_response', ('REQUEST',))),
     'modbus_read_write_multiple_registers': ('modbus', ('func',), ('request_response', ('REQUEST',))),
     'modbus_mask_write_register': ('modbus', ('func',), ('request_response', ('REQUEST',))),
     # A User-Data request names its group in function_name ("CPU Functions") and what it does in subfunction_name
-    # ("Read SZL"); a Job request has only function_name ("Read Variable")
+    # ("Read SZL"); a Job request has only function_name ("Read Variable"), a PLC Control job its service in
+    # subfunction_name ("PLC Start / Stop")
     's7comm': ('s7comm', ('subfunction_name', 'function_name', 'rosctr_name'), ('is_orig', ('T', True))),
     's7comm_plus': ('s7comm-plus', ('function_name', 'opcode_name'), ('is_orig', ('T', True))),
     'cip': ('cip', ('cip_service',), ('direction', ('request',))),
     'enip': ('enip', ('enip_command',), ('is_orig', ('T', True))),
-    'dnp3': ('dnp3', ('fc_request',), None),
+    'dnp3': ('dnp3', ('fc_request',), _dnp3_request),
     'dnp3_control': ('dnp3', ('function_code',), ('is_orig', ('T', True))),
     'bacnet': ('bacnet', ('pdu_service',), _bacnet_request),
     'bacnet_property': ('bacnet', ('pdu_service',), _bacnet_request),
@@ -83,7 +130,30 @@ STREAMS = {
     'opcua_binary': ('opcua', ('req_identifier_str',), None),
     'omron_fins_general': ('fins', ('command_code',), ('icf_data_type', ('Command (0)',))),
     'hart_ip_general': ('hart-ip', (), None),
-    'profinet_io_cm': ('profinet', ('operation_type',), None),
+    'profinet_io_cm': ('profinet', ('operation_num', 'operation_type'), _profinet_request),
+    # cert-lv/spicy-iec104 (in Malcolm's Zeek): commands by ASDU type (C_SC_NA_1); iec104_telemetry holds the
+    # outstation's reports, not requests
+    'iec104_write': ('iec104', ('asdu_type',), _iec104_command),
+    'iec104_read': ('iec104', ('asdu_type',), _iec104_command),
+    'iec104_query': ('iec104', ('asdu_type',), _iec104_command),
+    'iec104_ctrl': ('iec104', ('asdu_type',), _iec104_command),
+    'iec104_param': ('iec104', ('asdu_type',), _iec104_command),
+}
+# Streams that log a request another stream already logged, on the same connection: stream -> (that stream,
+# functions that repeat it, or None for all). An ENIP Send RR Data or Send Unit Data carries the CIP request that
+# cip.log names; ICSNPP's dnp3_control.log details a SELECT or OPERATE that dnp3.log already has.
+SUPPLEMENTS = {
+    'enip': ('cip', {'Send RR Data', 'Send Unit Data'}),
+    'dnp3_control': ('dnp3', None),
+}
+# ControlLogix and CompactLogix tag services: class-specific CIP service codes that ICSNPP logs as "unknown" when
+# the request path names a tag symbolically (no class) or the Symbol object (0x6b); 0x4c on the Template object
+# (0x6c) reads a structure's definition
+LOGIX_SERVICES = {
+    (None, '0x4c'): 'Read Tag', (None, '0x4d'): 'Write Tag', (None, '0x4e'): 'Read Modify Write Tag',
+    (None, '0x52'): 'Read Tag Fragmented', (None, '0x53'): 'Write Tag Fragmented',
+    (None, '0x55'): 'Get Instance Attribute List',
+    ('0x6c', '0x4c'): 'Read Template',
 }
 # conn.log states of a TCP connection that was answered
 ANSWERED = {'SF', 'S1', 'S2', 'S3', 'RSTO', 'RSTR'}
@@ -220,8 +290,42 @@ def _is_request(record, request):
     return record.get(field) in values
 
 
+def _cip_service(record):
+    """
+    A CIP service ICSNPP could not name ("unknown": a class-specific code on a class it has no table for): a Logix
+    tag service by its code, or else "Service 0x4b, class 0x67", which no table classifies.
+    """
+    code = str(record.get('cip_service_code') or '').lower()
+    class_id = str(record['class_id']).lower() if record.get('class_id') is not None else None
+    name = LOGIX_SERVICES.get((None if class_id == '0x6b' else class_id, code))
+    if name:
+        return name
+    return f'Service {code}' + (f', class {class_id}' if class_id else '') if code else ''
+
+
+def _answered(record):
+    """
+    A TCP connection that was answered. A capture that starts on a running plant sees long-lived sessions only
+    mid-stream (OTH: no handshake seen); one where the responder sent data was answered too.
+    """
+    state = record.get('conn_state')
+    if state in ANSWERED:
+        return True
+    if state != 'OTH':
+        return False
+    history = record.get('history')
+    if history:
+        return 'd' in history
+    try:
+        return int(record.get('resp_bytes') or 0) > 0
+    except (TypeError, ValueError):
+        return False
+
+
 def _function(record, fields):
-    """The first function field that is set; 'Run (0x0401)' becomes 'Run'."""
+    """The first function field that is set; 'Run (0x0401)' becomes 'Run', 'IEC104::C_SC_NA_1' 'C_SC_NA_1'."""
+    if 'cip_service' in fields and str(record.get('cip_service') or '').lower() == 'unknown':
+        return _cip_service(record)
     if record.get('msg_type') in OPCUA_MESSAGES and not record.get('req_identifier_str'):
         return OPCUA_MESSAGES[record['msg_type']]
     if record.get('msg_type') == 'MSG' and not (record.get('req_identifier_str') or record.get('res_identifier_str')):
@@ -234,6 +338,7 @@ def _function(record, fields):
             value = str(value)
             for prefix in ('Request: ', 'Response: '):
                 value = value[len(prefix):] if value.startswith(prefix) else value
+            value = value.rsplit('::', 1)[-1]  # a Zeek enum logged with its module
             return value.split(' (0x')[0].strip() if ' (0x' in value else value
     return ''
 
@@ -355,22 +460,37 @@ def to_observations(logs, zone_map, captures=None):
     # OPC UA connections opened by the server (Reverse Connect): it sends a ReverseHello first
     reverse_uids = {r['uid'] for r in logs.get('opcua_binary', []) if r.get('msg_type') == 'RHE' and r.get('uid')}
 
+    stream_uids = {primary: set() for primary, _funcs in SUPPLEMENTS.values()}
     for stream, (proto, func_fields, request) in STREAMS.items():
+        primary, repeated = SUPPLEMENTS.get(stream, (None, None))
         for record in logs.get(stream, []):
-            if request is not None and not _is_request(record, request):
+            verdict = True if request is None else _is_request(record, request)
+            if not verdict:
+                continue
+            func = _function(record, func_fields)
+            uid = record.get('uid')
+            if primary and uid in stream_uids[primary] and (repeated is None or func in repeated):
                 continue
             src, dst = _ipv4(record.get('id.orig_h')), _ipv4(record.get('id.resp_h'))
             if not keep(src, dst):
                 continue
             port = record.get('id.resp_p')
             connection = ''
-            if record.get('uid') in reverse_uids:
+            if verdict == REVERSED:
+                # The responder sent it, to the originator's port
+                src, dst, port = dst, src, record.get('id.orig_p')
+                if not keep(src, dst):
+                    continue
+            if uid in reverse_uids:
                 # The responder is the client: it listens on id.resp_p and sends the requests to the server
                 src, dst, connection = dst, src, 'reverse-connect'
             add(src, dst, proto, int(port) if port and str(port).isdigit() else None, record.get('proto'),
-                _function(record, func_fields), _ts(record.get('ts')), connection=connection)
-            if record.get('uid'):
-                covered.add(record['uid'])
+                func, _ts(record.get('ts')), connection=connection)
+            if uid:
+                covered.add(uid)
+                if stream in stream_uids:
+                    stream_uids[stream].add(uid)
+    del stream_uids
 
     for publisher, subscriber, broker, port, topic, (count, first, last) in _mqtt_through_brokers(logs):
         if keep(publisher, subscriber) and keep(subscriber, broker):
@@ -379,6 +499,7 @@ def to_observations(logs, zone_map, captures=None):
 
     zone_pairs = defaultdict(int)
     from_conn = set()  # request keys made from conn.log alone (no protocol-log request)
+    logged_transports = defaultdict(set)  # (src, dst, port) -> transports of connections with protocol-log requests
     tried = defaultdict(set)  # source -> {(destination, port)} of every TCP attempt, answered or not
     carried = defaultdict(set)  # source -> {(destination, port)} of TCP connections that carried data
     for record in logs.get('conn', []):
@@ -391,7 +512,7 @@ def to_observations(logs, zone_map, captures=None):
         port = int(port) if transport in ('tcp', 'udp') and port and str(port).isdigit() else None
         if transport == 'tcp' and port:
             tried[src].add((dst, port))
-        if transport == 'tcp' and record.get('conn_state') not in ANSWERED:
+        if transport == 'tcp' and not _answered(record):
             continue
         ts = _ts(record.get('ts'))
         if ts:
@@ -403,13 +524,15 @@ def to_observations(logs, zone_map, captures=None):
             carried[src].add((dst, port))
         zone_pairs[(zone_map.zone_of(src), zone_map.zone_of(dst))] += 1
         if record.get('uid') in covered:
+            if port:
+                logged_transports[(str(src), str(dst), port)].add(transport)
             continue
         services = [s.strip() for s in (record.get('service') or '').split(',') if s.strip()]
         service = next((s for s in services if protocol_value(s)), services[0] if services else '')
         proto = service or (f'{transport}/{port}' if port else transport or 'ip')
         from_conn.add(add(src, dst, proto, port, transport if transport in ('tcp', 'udp') else None, '', ts))
 
-    from_conn = _fold_conn_only(requests, from_conn)
+    from_conn = _fold_conn_only(requests, from_conn, logged_transports)
 
     # A scanner's connections are reconnaissance, not plant traffic: what it reached with only conn.log to show for
     # it (nmap's version probes carry data too) becomes one request per destination without a port, so the flow
@@ -471,14 +594,16 @@ def to_observations(logs, zone_map, captures=None):
     return assets, flows, summary
 
 
-def _fold_conn_only(requests, from_conn):
+def _fold_conn_only(requests, from_conn, logged_transports=None):
     """
     Requests made from conn.log alone, folded where they would otherwise make a misleading flow; returns the new
     set of conn-only keys. Two cases, per source, destination and port:
 
-    - the same pair has protocol-log requests on that port for one protocol: the other connections are that
-      protocol's too, without a request the parser logged (COTP connects and S7 acknowledgements to a PLC on
-      tcp/102), so they count under that protocol instead of becoming a second, unidentified flow;
+    - the same pair has protocol-log requests on that port for one protocol, over the same transport
+      (`logged_transports`, from the connections those requests came on; a udp/502 connection next to Modbus TCP
+      stays its own flow): the other connections are that protocol's too, without a request the parser logged
+      (COTP connects and S7 acknowledgements to a PLC on tcp/102), so they count under that protocol instead of
+      becoming a second, unidentified flow;
     - most connections stayed unidentified and Zeek's payload guess named a service on GUESS_SHARE or less of
       them: the guess is not trusted (2 "smb" among 215 Telnet connections on tcp/23), they count as unidentified.
     """
@@ -509,7 +634,8 @@ def _fold_conn_only(requests, from_conn):
     folded = set()
     for (src, dst, port, transport), keys in groups.items():
         protocols = logged.get((src, dst, port), set())
-        if len(protocols) == 1:
+        transports = (logged_transports or {}).get((src, dst, port))
+        if len(protocols) == 1 and (not transports or transport in transports):
             proto = next(iter(protocols))
             for key in keys:
                 move(key, proto)  # now a protocol-log protocol's request without a function
@@ -538,7 +664,7 @@ def survey(logs, zone_map=None, top=4):
                 dst == ipaddress.ip_network(f'{dst}/24', strict=False).broadcast_address:
             continue
         transport = record.get('proto')
-        answered = transport != 'tcp' or record.get('conn_state') in ANSWERED
+        answered = transport != 'tcp' or _answered(record)
         for ip in (src, dst) if answered else (src,):
             if ip.is_private:
                 networks[ipaddress.ip_network(f'{ip}/24', strict=False)]['hosts'].add(ip)

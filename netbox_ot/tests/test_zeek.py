@@ -13,7 +13,7 @@ from dcim.models import Interface, Site
 from ipam.models import IPAddress, Prefix
 from utilities.testing import create_test_device
 
-from netbox_ot.importers import zeek
+from netbox_ot.importers import functions, zeek
 from netbox_ot.importers.netbox_zones import zone_map_from_netbox
 from netbox_ot.importers.observations import build_plan
 from netbox_ot.models import Flow, IndustrialService, Zone
@@ -214,6 +214,181 @@ class ResponsesAndUndecodedTest(SimpleTestCase):
         assets = [{'ip': '10.10.20.5', 'zone': 'Control room'}, {'ip': '10.10.10.10', 'zone': 'Cell PLCs'}]
         flows = [{'src': '10.10.20.5', 'dst': '10.10.10.10', 'proto': 'opcua', 'func': 'Undecoded message'}]
         self.assertEqual(build_plan(assets, flows, {}).flows[0].access, ['unclassified'])
+
+
+class CaptureBenchFindingsTest(SimpleTestCase):
+    """The importer findings of the capture test run (#67) and IEC 104 through spicy-iec104 (#70)."""
+    ORIG, RESP = '10.10.20.5', '10.10.10.10'
+
+    def _flows(self, logs, conn=()):
+        """Flows from JSON log lines; records default to uid C1 from ORIG:50000 to RESP."""
+        with tempfile.TemporaryDirectory() as tmp:
+            for stream, records in logs.items():
+                with open(Path(tmp, f'{stream}.log'), 'w') as f:
+                    for i, record in enumerate(records):
+                        f.write(json.dumps({'ts': T0 + i, 'uid': 'C1', 'id.orig_h': self.ORIG, 'id.orig_p': 50000,
+                                            'id.resp_h': self.RESP, **record}) + '\n')
+            if conn:
+                with open(Path(tmp, 'conn.log'), 'w') as f:
+                    for i, record in enumerate(conn):
+                        f.write(json.dumps({'ts': T0 + i, 'id.orig_h': self.ORIG, 'id.orig_p': 50000 + i,
+                                            'id.resp_h': self.RESP, **record}) + '\n')
+            assets, flows, _summary = zeek.to_observations(zeek.read_logs(tmp), ZONES)
+        return assets, flows
+
+    def _requests(self, logs, conn=()):
+        return {(f['src'], f['dst'], f['proto'], f.get('func', ''), f.get('port')): f['count']
+                for f in self._flows(logs, conn)[1]}
+
+    def test_bacnet_requests_from_the_responder(self):
+        # 47808 <-> 47808: the side Zeek calls the responder reads properties of the other one too
+        requests = self._requests({'bacnet': [
+            {'id.orig_p': 47808, 'id.resp_p': 47808, 'is_orig': True, 'pdu_type': 'CONFIRMED_REQUEST',
+             'pdu_service': 'read_property'},
+            {'id.orig_p': 47808, 'id.resp_p': 47808, 'is_orig': False, 'pdu_type': 'CONFIRMED_REQUEST',
+             'pdu_service': 'read_property'},
+            {'id.orig_p': 47808, 'id.resp_p': 47808, 'is_orig': False, 'pdu_type': 'COMPLEX_ACK',
+             'pdu_service': 'read_property'},
+        ], 'bacnet_device_control': [
+            {'id.orig_p': 47808, 'id.resp_p': 47808, 'is_orig': True, 'pdu_service': 'reinitialize_device'},
+            # The response carries the request's service and a result
+            {'id.orig_p': 47808, 'id.resp_p': 47808, 'is_orig': False, 'pdu_service': 'reinitialize_device',
+             'result': 'SUCCESS'},
+        ]})
+        self.assertEqual(requests, {(self.ORIG, self.RESP, 'bacnet', 'read_property', 47808): 1,
+                                    (self.RESP, self.ORIG, 'bacnet', 'read_property', 47808): 1,
+                                    (self.ORIG, self.RESP, 'bacnet', 'reinitialize_device', 47808): 1})
+
+    def test_dnp3_control_counts_once_and_unsolicited_responses_are_not_requests(self):
+        requests = self._requests({
+            'dnp3': [{'id.resp_p': 20000, 'fc_request': 'SELECT', 'fc_reply': 'RESPONSE'},
+                     {'id.resp_p': 20000, 'fc_request': 'OPERATE', 'fc_reply': 'RESPONSE'},
+                     {'id.resp_p': 20000, 'fc_reply': 'UNSOLICITED_RESPONSE'}],
+            'dnp3_control': [{'id.resp_p': 20000, 'is_orig': True, 'function_code': 'SELECT'},
+                             {'id.resp_p': 20000, 'is_orig': True, 'function_code': 'OPERATE'}],
+        })
+        self.assertEqual(requests, {(self.ORIG, self.RESP, 'dnp3', 'SELECT', 20000): 1,
+                                    (self.ORIG, self.RESP, 'dnp3', 'OPERATE', 20000): 1})
+
+    def test_dnp3_control_alone_still_counts(self):
+        requests = self._requests({'dnp3_control': [{'id.resp_p': 20000, 'is_orig': True, 'function_code': 'OPERATE'}]})
+        self.assertEqual(requests, {(self.ORIG, self.RESP, 'dnp3', 'OPERATE', 20000): 1})
+
+    def test_enip_encapsulation_and_cip_service_count_once(self):
+        requests = self._requests({
+            'cip': [{'id.resp_p': 44818, 'direction': 'request', 'cip_service_code': '0x4d', 'cip_service': 'unknown'},
+                    {'id.resp_p': 44818, 'direction': 'response', 'cip_service_code': '0x4d',
+                     'cip_service': 'unknown'}],
+            'enip': [{'id.resp_p': 44818, 'is_orig': True, 'enip_command': 'Send RR Data'},
+                     {'id.resp_p': 44818, 'is_orig': True, 'enip_command': 'List Identity'}],
+        })
+        self.assertEqual(requests, {(self.ORIG, self.RESP, 'cip', 'Write Tag', 44818): 1,
+                                    (self.ORIG, self.RESP, 'enip', 'List Identity', 44818): 1})
+
+    def test_cip_services_icsnpp_cannot_name(self):
+        requests = self._requests({'cip': [
+            # Logix tag services by symbolic path (no class) or on the Symbol object
+            {'id.resp_p': 44818, 'direction': 'request', 'cip_service_code': '0x4c', 'cip_service': 'unknown'},
+            {'id.resp_p': 44818, 'direction': 'request', 'cip_service_code': '0x4e', 'cip_service': 'unknown',
+             'class_id': '0x6b'},
+            {'id.resp_p': 44818, 'direction': 'request', 'cip_service_code': '0x4c', 'cip_service': 'unknown',
+             'class_id': '0x6c'},
+            # PCCC carries another protocol's command: named, not classified
+            {'id.resp_p': 44818, 'direction': 'request', 'cip_service_code': '0x4b',
+             'cip_service': 'unknown', 'class_id': '0x67'},
+            {'id.resp_p': 44818, 'direction': 'request', 'cip_service_code': '0x0e',
+             'cip_service': 'Get Attributes Single', 'class_id': '0x01'},
+        ]})
+        self.assertEqual({func for (_s, _d, _p, func, _port) in requests},
+                         {'Read Tag', 'Read Modify Write Tag', 'Read Template', 'Service 0x4b, class 0x67',
+                          'Get Attributes Single'})
+        classes = {func: functions.classify('ethernet-ip', func) for (_s, _d, _p, func, _port) in requests}
+        self.assertEqual(classes, {'Read Tag': 'read', 'Read Modify Write Tag': 'write', 'Read Template': 'read',
+                                   'Service 0x4b, class 0x67': 'unclassified', 'Get Attributes Single': 'read'})
+
+    def test_profinet_requests_by_packet_type_and_sender(self):
+        requests = self._requests({'profinet_io_cm': [
+            {'id.resp_p': 34964, 'source_h': self.ORIG, 'packet_type': 'Request', 'operation_num': 'Write'},
+            {'id.resp_p': 34964, 'source_h': self.RESP, 'packet_type': 'Response', 'operation_num': 'Write'},
+            {'id.resp_p': 34964, 'source_h': self.RESP, 'packet_type': 'Fragment Acknowledge',
+             'operation_num': 'Write'},
+            # The device's ApplicationReady to the controller
+            {'id.resp_p': 34964, 'source_h': self.RESP, 'packet_type': 'Request', 'operation_num': 'Control'},
+        ]})
+        self.assertEqual(requests, {(self.ORIG, self.RESP, 'profinet', 'Write', 34964): 1,
+                                    (self.RESP, self.ORIG, 'profinet', 'Control', 50000): 1})
+        self.assertEqual(functions.classify('profinet', 'Write'), 'write')
+
+    def test_iec104_commands_from_spicy_iec104(self):
+        requests = self._requests({
+            'iec104_write': [{'id.resp_p': 2404, 'is_orig': True, 'action': 'single_write',
+                              'asdu_type': 'C_SC_NA_1', 'cot': 'Act', 'status': 'ok'}],
+            'iec104_query': [{'id.resp_p': 2404, 'is_orig': True, 'action': 'interrogation',
+                              'asdu_type': 'IEC104::C_IC_NA_1', 'cot': 'Act', 'status': 'ok'}],
+            # Only the confirmation was captured, sent by the responder: the command came from the originator
+            'iec104_ctrl': [{'id.resp_p': 2404, 'is_orig': False, 'action': 'reset_process',
+                             'asdu_type': 'C_RP_NA_1', 'cot': 'Actcon', 'status': 'error'}],
+        }, conn=[{'uid': 'C1', 'id.resp_p': 2404, 'proto': 'tcp', 'service': 'spicy_iec104', 'conn_state': 'SF',
+                  'history': 'ShADadFf'}])
+        self.assertEqual(requests, {(self.ORIG, self.RESP, 'iec104', 'C_SC_NA_1', 2404): 1,
+                                    (self.ORIG, self.RESP, 'iec104', 'C_IC_NA_1', 2404): 1,
+                                    (self.ORIG, self.RESP, 'iec104', 'C_RP_NA_1', 2404): 1})
+        self.assertEqual([functions.classify('iec-104', f) for f in ('C_SC_NA_1', 'C_IC_NA_1', 'C_RP_NA_1')],
+                         ['control', 'read', 'control'])
+
+    def test_iec104_on_conn_log_alone(self):
+        requests = self._requests({}, conn=[{'uid': 'C9', 'id.resp_p': 2404, 'proto': 'tcp',
+                                             'service': 'spicy_iec104', 'conn_state': 'SF', 'history': 'ShADadFf'}])
+        self.assertEqual(list(requests), [(self.ORIG, self.RESP, 'spicy_iec104', '', 2404)])
+        assets = [{'ip': self.ORIG, 'zone': 'Control room'}, {'ip': self.RESP, 'zone': 'Cell PLCs'}]
+        flows = [{'src': self.ORIG, 'dst': self.RESP, 'proto': 'spicy_iec104', 'port': 2404}]
+        self.assertEqual(build_plan(assets, flows, {}).flows[0].protocol, 'iec-104')
+
+    def test_mid_stream_session_counts_as_answered(self):
+        assets, flows = self._flows({}, conn=[
+            # A long-lived Modbus session the capture saw only mid-stream, both sides sending data
+            {'uid': 'C1', 'id.resp_p': 502, 'proto': 'tcp', 'service': 'modbus', 'conn_state': 'OTH',
+             'history': 'DdA'},
+            # Mid-stream with nothing from the responder: not answered
+            {'uid': 'C2', 'id.resp_p': 503, 'proto': 'tcp', 'conn_state': 'OTH', 'history': 'D'},
+        ])
+        self.assertEqual([(f['proto'], f.get('port')) for f in flows], [('modbus', 502)])
+        self.assertEqual(next(a for a in assets if a['ip'] == self.RESP)['open_ports'], [502])
+
+    def test_conn_only_fold_keeps_the_transport(self):
+        requests = self._requests(
+            {'modbus': [{'id.resp_p': 502, 'func': 'READ_COILS', 'pdu_type': 'REQ'}]},
+            conn=[{'uid': 'C1', 'id.resp_p': 502, 'proto': 'tcp', 'service': 'modbus', 'conn_state': 'SF',
+                   'history': 'ShADadFf'},
+                  {'uid': 'C2', 'id.resp_p': 502, 'proto': 'udp', 'conn_state': 'SF'},
+                  {'uid': 'C3', 'id.resp_p': 502, 'proto': 'tcp', 'conn_state': 'SF', 'history': 'ShADadFf'}])
+        self.assertEqual(requests, {(self.ORIG, self.RESP, 'modbus', 'READ_COILS', 502): 1,
+                                    (self.ORIG, self.RESP, 'modbus', '', 502): 1,
+                                    (self.ORIG, self.RESP, 'udp/502', '', 502): 1})
+
+
+class FunctionTableTest(SimpleTestCase):
+    """Function names as the ICSNPP parsers write them (#67)."""
+
+    def test_names(self):
+        cases = [
+            ('ethernet-ip', 'Set Attributes Single', 'write'),
+            ('ethernet-ip', 'Write Tag Fragmented', 'write'),
+            ('ethernet-ip', 'Initiate Download', 'program'),
+            ('ethernet-ip', 'Execute PCCC Service', 'unclassified'),
+            ('s7comm', 'PLC Start / Stop', 'control'),
+            ('s7comm', 'PLC Copy Ram to Rom', 'program'),
+            ('s7comm', 'Activates a PLC module', 'program'),
+            ('omron-fins', 'Program Area Protect Clear', 'write'),
+            ('omron-fins', 'Parameter Area File Transer', 'write'),
+            ('omron-fins', 'Program Area File Transfer', 'program'),
+            ('omron-fins', 'File Name Change', 'program'),
+            ('omron-fins', 'Access Right Forced Acquire', 'control'),
+            ('omron-fins', 'Error Log Read', 'read'),
+            ('profinet', 'Read Implicit', 'read'),
+            ('profinet', 'Connect', 'control'),
+        ]
+        self.assertEqual([(p, f, functions.classify(p, f)) for p, f, _c in cases], cases)
 
 
 class PortScanTest(SimpleTestCase):

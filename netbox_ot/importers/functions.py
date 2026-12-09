@@ -67,8 +67,11 @@ S7COMM = _table(
           'CPU Functions', 'CPU Services', 'List Blocks', 'List Blocks of Type', 'Get Block Info', 'Read Clock',
           'Read Clock (following)', 'Message Service'),
     write=('Write Var', 'Write Variable', 'Set Clock'),
-    control=('PLC Control', 'PLC Stop', 'PI-Service', 'PI Service'),
-    program=('Request Download', 'Download Block', 'Download Ended', 'Download', 'Delete Block', 'Insert Block'),
+    # PLC Control jobs by their PI service, as ICSNPP names them (P_PROGRAM, _GARB; _INSE, _DELE, _MODU change
+    # the blocks on the CPU or copy them to its load memory)
+    control=('PLC Control', 'PLC Stop', 'PI-Service', 'PI Service', 'PLC Start / Stop', 'Compress PLC memory'),
+    program=('Request Download', 'Download Block', 'Download Ended', 'Download', 'Delete Block', 'Insert Block',
+             'Activates a PLC module', "Removes module from the PLC's passive file system", 'PLC Copy Ram to Rom'),
     other=('Setup Communication', 'Setup Comm', 'Userdata', 'Ack', 'Ack Data', 'Job', 'Time Functions'),
 )
 
@@ -81,18 +84,26 @@ S7COMM_PLUS = _table(
     other=('BeginSequence', 'EndSequence', 'Notification', 'Request', 'Response', 'Response2'),
 )
 
-# EtherNet/IP encapsulation commands and CIP services (ICSNPP enip/cip logs)
+# EtherNet/IP encapsulation commands and CIP services (ICSNPP enip/cip logs, which write "Get Attributes Single";
+# Logix tag services and class-specific services by the names ICSNPP or the importer gives them). Execute PCCC
+# and Modbus Passthrough carry another protocol's command and stay unclassified.
 ETHERNET_IP = _table(
     read=(
-        'Get Attribute All', 'Get Attributes All', 'Get Attribute List', 'Get Attribute Single', 'Get Member',
-        'Find Next Object Instance', 'Read Tag', 'Read Tag Fragmented', 'Get Instance Attribute List',
+        'Get Attribute All', 'Get Attributes All', 'Get Attribute List', 'Get Attribute Single',
+        'Get Attributes Single', 'Get Member', 'Find Next Object Instance', 'Read Tag', 'Read Tag Fragmented',
+        'Get Instance Attribute List', 'Read Template', 'Get Connection Point Member List', 'Symbolic Translation',
         'List Identity', 'List Services', 'List Interfaces',
+        # File object (0x37) uploads and the Modbus object (0x44)
+        'Initiate Upload', 'Upload Transfer', 'Initiate Partial Read', 'Read Discrete Inputs', 'Read Coils',
+        'Read Input Registers', 'Read Holding Registers',
     ),
     write=(
-        'Set Attribute All', 'Set Attributes All', 'Set Attribute List', 'Set Attribute Single', 'Set Member',
-        'Insert Member', 'Remove Member', 'Apply Attributes', 'Create', 'Delete', 'Save', 'Restore',
-        'Write Tag', 'Write Tag Fragmented', 'Read Modify Write Tag',
+        'Set Attribute All', 'Set Attributes All', 'Set Attribute List', 'Set Attribute Single',
+        'Set Attributes Single', 'Set Member', 'Insert Member', 'Remove Member', 'Apply Attributes', 'Create',
+        'Delete', 'Save', 'Restore', 'Write Tag', 'Write Tag Fragmented', 'Read Modify Write Tag',
+        'Write Coils', 'Write Holding Registers',
     ),
+    program=('Initiate Download', 'Download Transfer', 'Initiate Partial Write', 'Clear File'),
     control=('Reset', 'Start', 'Stop'),
     other=(
         'No Operation', 'NOP', 'Register Session', 'Unregister Session', 'Send RR Data', 'Send Unit Data',
@@ -195,13 +206,39 @@ OMRON_FINS = _table(
     read=(
         'Memory Area Read', 'Multiple Memory Area Read', 'Parameter Area Read', 'Program Area Read',
         'Controller Data Read', 'Controller Status Read', 'Cycle Time Read', 'Clock Read', 'File Name Read',
-        'Single File Read', '0101', '0104', '0201', '0306', '0501', '0601', '0620', '0701', '2201', '2202',
+        'Single File Read', 'Data Link Table Read', 'Connection Data Read', 'Network Status Read',
+        'Data Link Status Read', 'Broadcast Test Results Read', 'Message Read', 'Error Log Read', 'File Data Check',
+        'File Memory Index Read', 'File Memory Read', 'Multiple Forced Status Read', 'Name Read',
+        '0101', '0104', '0201', '0220', '0303', '0306', '0501', '0502', '0601', '0602', '0603', '0620', '0701',
+        '2102', '2201', '2202', '2209', '220F', '2210', '230A', '2603',
     ),
+    # Data link tables, protection of the program area, names and the error log are configuration
     write=('Memory Area Write', 'Memory Area Fill', 'Memory Area Transfer', 'Parameter Area Write',
-           'Parameter Area Clear', 'Clock Write', '0102', '0103', '0105', '0202', '0203', '0702'),
-    control=('Run', 'Stop', 'Forced Set/Reset', 'Forced Set/Reset Cancel', '0401', '0402', '2301', '2302'),
+           'Parameter Area Clear', 'Clock Write', 'Data Link Table Write', 'Program Area Protect',
+           'Program Area Protect Clear', 'Error Log Clear', 'Name Set', 'Name Delete',
+           'Memory Area File Transfer', 'Parameter Area File Transfer', 'Parameter Area File Transer',
+           # One code that reads or clears the messages: counted as the change it can make
+           'Message Read | Message Clear | FAL/FALS Read', 'Volume Label Create Delete', '0920', '2206',
+           '0102', '0103', '0105', '0202', '0203', '0221', '0301', '0302', '0702', '2103', '220A', '220B',
+           '2601', '2602'),
+    # Taking the access right by force cuts off the client that holds it
+    control=('Run', 'Stop', 'Reset', 'Forced Set/Reset', 'Forced Set/Reset Cancel', 'Error Clear',
+             'Access Right Forced Acquire', '0401', '0402', '0403', '0C02', '2101', '2301', '2302'),
     program=('Program Area Write', 'Program Area Clear', 'Single File Write', 'File Delete', 'Memory Card Format',
-             '0307', '0308', '2203', '2205'),
+             'File Copy', 'File Name Change', 'Program Area File Transfer', 'File Memory Write',
+             '0304', '0305', '0307', '0308', '2203', '2204', '2205', '2207', '2208', '220C', '2211'),
+    other=('Access Right Acquire', 'Access Right Release', 'Loop Back Test', 'Broadcast Test Data Send',
+           '0801', '0802', '0803', '0C01', '0C03'),
+)
+
+# PROFINET IO context management (DCE/RPC, ICSNPP profinet_io_cm operation_num). Connect sets up an application
+# relation, which gives the controller the device's outputs, and Release ends it (the outputs fall back to their
+# substitute values); Control is the handshake inside it (PrmEnd, ApplicationReady); Write sets parameter records
+PROFINET_IO = _table(
+    read=('Read', 'Read Implicit'),
+    write=('Write',),
+    control=('Connect', 'Release'),
+    other=('Control',),
 )
 
 TABLES = {
@@ -214,6 +251,7 @@ TABLES = {
     'opc-ua': OPC_UA,
     'bacnet-ip': BACNET, 'bacnet-mstp': BACNET,
     'omron-fins': OMRON_FINS,
+    'profinet': PROFINET_IO,
 }
 
 
