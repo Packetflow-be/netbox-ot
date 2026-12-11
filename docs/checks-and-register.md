@@ -77,6 +77,12 @@ The *Zone register* tab on a site is the audit deliverable: the site's zones, co
 security levels, owners, risk and verdicts, plus the check results. It is printable, and exported as CSV per
 table or as JSON.
 
+Its **Assets** table has one row per device and virtual machine in a zone: zones, role, Purdue level,
+importance, owner, supplier, support contract, firmware and end of support. Importance comes from the asset, else
+from its device role (marked *role*); the owner from the asset, else the accountable person of its zone (marked
+*zone*). An asset whose zone has no accountable person either shows *none*: that is the row to fix first. Set a
+starting importance per device role once, then raise or lower single assets.
+
 With [system requirements](requirements.md) recorded, the register also lists, per zone and conduit, the
 requirements that apply at its SL-T (missing statuses highlighted) and any other requirement with a status, with
 its own CSV.

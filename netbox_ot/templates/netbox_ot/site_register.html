@@ -4,6 +4,7 @@
 {% block content %}
   <div class="mb-3 d-print-none">
     <a href="?export=zones" class="btn btn-sm btn-outline-primary"><i class="mdi mdi-download"></i> {% trans "Zones (CSV)" %}</a>
+    {% if register.assets %}<a href="?export=assets" class="btn btn-sm btn-outline-primary"><i class="mdi mdi-download"></i> {% trans "Assets (CSV)" %}</a>{% endif %}
     <a href="?export=conduits" class="btn btn-sm btn-outline-primary"><i class="mdi mdi-download"></i> {% trans "Conduits (CSV)" %}</a>
     <a href="?export=flows" class="btn btn-sm btn-outline-primary"><i class="mdi mdi-download"></i> {% trans "Flows (CSV)" %}</a>
     {% if register.requirements %}<a href="?export=requirements" class="btn btn-sm btn-outline-primary"><i class="mdi mdi-download"></i> {% trans "Requirements (CSV)" %}</a>{% endif %}
@@ -43,6 +44,32 @@
       </table>
     </div>
   </div>
+
+  {% if register.assets %}
+    <div class="card">
+      <h2 class="card-header">{% trans "Assets" %} <span class="badge text-bg-secondary ms-1">{{ register.assets|length }}</span></h2>
+      <div class="table-responsive">
+        <table class="table table-hover table-sm">
+          <thead><tr>
+            <th>{% trans "Asset" %}</th><th>{% trans "Zones" %}</th><th>{% trans "Role" %}</th><th>{% trans "Level" %}</th>
+            <th>{% trans "Importance" %}</th><th>{% trans "Owner" %}</th><th>{% trans "Supplier" %}</th>
+            <th>{% trans "Support contract" %}</th><th>{% trans "Firmware" %}</th><th>{% trans "End of support" %}</th>
+          </tr></thead>
+          <tbody>
+            {% for a in register.assets %}
+              <tr>
+                <td>{{ a.asset }}</td><td>{{ a.zones }}</td><td>{{ a.role|placeholder }}</td><td>{{ a.purdue_level|placeholder }}</td>
+                <td>{% if a.importance %}{{ a.importance }}{% if a.importance_from == 'role' %} <span class="text-muted small">({% trans "role" %})</span>{% endif %}{% else %}{{ ''|placeholder }}{% endif %}</td>
+                <td>{% if a.owner %}{{ a.owner }}{% if a.owner_from == 'zone' %} <span class="text-muted small">({% trans "zone" %})</span>{% endif %}{% else %}<span class="text-danger">{% trans "none" %}</span>{% endif %}</td>
+                <td>{{ a.supplier|placeholder }}</td><td>{{ a.support_contract|placeholder }}</td>
+                <td>{{ a.firmware|placeholder }}</td><td class="text-nowrap">{{ a.end_of_support|placeholder }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
 
   <div class="card">
     <h2 class="card-header">{% trans "Conduits" %} <span class="badge text-bg-secondary ms-1">{{ register.conduits|length }}</span></h2>

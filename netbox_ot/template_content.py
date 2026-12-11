@@ -6,8 +6,15 @@ from netbox.plugins import PluginTemplateExtension
 
 from . import lifecycle
 from .accessmap import verdict_order
-from .choices import PurdueLevelChoices
-from .customfields import get_firmware_version, get_purdue_level
+from .choices import ImportanceChoices, PurdueLevelChoices
+from .customfields import (
+    get_firmware_version,
+    get_importance,
+    get_owner_id,
+    get_purdue_level,
+    get_supplier_id,
+    get_support_contract,
+)
 from .models import Conduit, Fieldbus, Flow, IndustrialService, Zone
 
 PANEL_FLOWS = 20
@@ -37,7 +44,7 @@ class AssetOTPanel(PluginTemplateExtension):
         is_device = obj._meta.model_name == 'device'
         zones = list(Zone.objects.restrict(user, 'view').filter(
             Q(devices=obj) if is_device else Q(virtual_machines=obj)
-        ).select_related('site'))
+        ).select_related('site', 'accountable'))
         flows, flow_count, hop_flows, own_flows = [], 0, [], False
         if user.has_perm('netbox_ot.view_flow'):
             visible = Flow.objects.restrict(user, 'view')
@@ -72,7 +79,24 @@ class AssetOTPanel(PluginTemplateExtension):
         if is_device:
             firmware = get_firmware_version(obj)
             end = lifecycle.end_of_support([obj]).get(obj.pk)
+        importance, importance_role = get_importance(obj)
+        owner, supplier, zone_owners = None, None, []
+        ids = [i for i in (get_owner_id(obj), get_supplier_id(obj)) if i]
+        if ids:
+            from tenancy.models import Contact
+            contacts = Contact.objects.restrict(user, 'view').in_bulk(ids)
+            owner, supplier = contacts.get(get_owner_id(obj)), contacts.get(get_supplier_id(obj))
+        if owner is None:
+            zone_owners = [z for z in zones if z.accountable_id]
         return self.render('netbox_ot/inc/asset_panel.html', extra_context={
+            'importance': importance,
+            'importance_label': dict(ImportanceChoices.CHOICES).get(importance, importance),
+            'importance_color': ImportanceChoices.colors.get(importance),
+            'importance_role': importance_role,
+            'owner': owner,
+            'zone_owners': zone_owners,
+            'supplier': supplier,
+            'support_contract': get_support_contract(obj),
             'zones': zones,
             'flows': flows,
             'own_flows': own_flows,
