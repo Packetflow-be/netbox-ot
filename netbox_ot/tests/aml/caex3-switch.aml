@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Synthetic test fixture written for netbox-ot (Apache-2.0): one switch in CAEX 3.0 (IEC 62424:2016), with the
+     CAEX namespace, SourceDocumentInformation and RoleRequirements instead of SupportedRoleClass. -->
+<CAEXFile xmlns="http://www.dke.de/CAEX" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" FileName="caex3-switch.aml" SchemaVersion="3.0" xsi:schemaLocation="http://www.dke.de/CAEX CAEX_ClassModel_V.3.0.xsd">
+  <SourceDocumentInformation OriginName="Example engineering tool" OriginID="example" OriginVendor="Example" OriginVersion="1.0" OriginRelease="1.0.4" LastWritingDateTime="2026-12-01T08:00:00Z" />
+  <SuperiorStandardVersion>AutomationML 2.10</SuperiorStandardVersion>
+  <InstanceHierarchy Name="Plant">
+    <InternalElement ID="b0000000-0000-0000-0000-000000000001" Name="Line switch station">
+      <Attribute Name="TypeIdentifier" AttributeDataType="xs:string"><Value>System:Device.Scalance/XB200</Value></Attribute>
+      <Attribute Name="Manufacturer" AttributeDataType="xs:string"><Value>Siemens</Value></Attribute>
+      <InternalElement ID="b0000000-0000-0000-0000-000000000002" Name="Rail">
+        <Attribute Name="TypeName" AttributeDataType="xs:string"><Value>Rail</Value></Attribute>
+        <Attribute Name="PositionNumber" AttributeDataType="xs:int"><Value>0</Value></Attribute>
+        <Attribute Name="TypeIdentifier" AttributeDataType="xs:string"><Value>System:Rack.Scalance/XB200</Value></Attribute>
+        <InternalElement ID="b0000000-0000-0000-0000-000000000003" Name="line-switch-1">
+          <Attribute Name="TypeName" AttributeDataType="xs:string"><Value>SCALANCE XB205-3</Value></Attribute>
+          <Attribute Name="DeviceItemType" AttributeDataType="xs:string"><Value>HeadModule</Value></Attribute>
+          <Attribute Name="PositionNumber" AttributeDataType="xs:int"><Value>0</Value></Attribute>
+          <Attribute Name="TypeIdentifier" AttributeDataType="xs:string"><Value>OrderNumber:6GK5 205-3BB00-2AB2</Value></Attribute>
+          <Attribute Name="FirmwareVersion" AttributeDataType="xs:string"><Value>V4.5</Value></Attribute>
+          <InternalElement ID="b0000000-0000-0000-0000-000000000004" Name="PROFINET interface">
+            <Attribute Name="Label" AttributeDataType="xs:string"><Value>X1</Value></Attribute>
+            <Attribute Name="BuiltIn" AttributeDataType="xs:boolean"><Value>true</Value></Attribute>
+            <InternalElement ID="b0000000-0000-0000-0000-000000000005" Name="IE1">
+              <Attribute Name="Type" AttributeDataType="xs:string"><Value>Ethernet</Value></Attribute>
+              <Attribute Name="NetworkAddress" AttributeDataType="xs:string"><Value>192.168.0.2</Value></Attribute>
+              <Attribute Name="SubnetMask" AttributeDataType="xs:string"><Value>255.255.0.0</Value></Attribute>
+              <RoleRequirements RefBaseRoleClassPath="AutomationProjectConfigurationRoleClassLib/Node" />
+            </InternalElement>
+            <RoleRequirements RefBaseRoleClassPath="AutomationProjectConfigurationRoleClassLib/CommunicationInterface" />
+          </InternalElement>
+          <RoleRequirements RefBaseRoleClassPath="AutomationProjectConfigurationRoleClassLib/DeviceItem" />
+        </InternalElement>
+        <RoleRequirements RefBaseRoleClassPath="AutomationProjectConfigurationRoleClassLib/DeviceItem" />
+      </InternalElement>
+      <RoleRequirements RefBaseRoleClassPath="AutomationProjectConfigurationRoleClassLib/Device" />
+    </InternalElement>
+  </InstanceHierarchy>
+</CAEXFile>

@@ -3,6 +3,20 @@
 Each release opens with what kind of release it is. Breaking changes are listed under **Breaking Changes**.
 Numbers link to the issue or pull request on GitHub; entries without a number predate the public repository.
 
+## Unreleased
+
+### Features
+
+- **`ot_import_aml`** ([#18](https://github.com/Packetflow-be/netbox-ot/issues/18)): reads the devices of an
+  engineering project from an AutomationML file (CAEX 2.15 or 3.0, AutomationML AR APC roles, as TIA Portal's
+  *Export CAx data* writes them): the CPU or head module's name, article number and firmware, the plugged modules
+  with their slots, and the interfaces with IP address, mask and PROFINET name. It matches them with the devices at
+  a site (by name, station or PROFINET name, or address) and their modules by bay, reports firmware versions and
+  part numbers that differ, and with `--unknown-import DIR` writes NetBox bulk-import files (manufacturers, device
+  and module types by part number, devices, module bays, modules, interfaces, IP addresses) for the rest. It creates
+  no devices; `--set-firmware` fills `ot_firmware_version` on matched devices and modules that have none
+  ([docs/automationml.md](docs/automationml.md)).
+
 ## 0.8.0 (2026-11-20)
 
 Minor release with one breaking change, enhancements, fixes and new features: the importer fails closed on
