@@ -3,6 +3,20 @@
 Each release opens with what kind of release it is. Breaking changes are listed under **Breaking Changes**.
 Numbers link to the issue or pull request on GitHub; entries without a number predate the public repository.
 
+## Unreleased
+
+### Features
+
+- **`ot_firewall_compare`** ([#56](https://github.com/Packetflow-be/netbox-ot/issues/56)): reads a FortiGate
+  configuration (backup file or `show` output, FortiOS 7.0 to 7.6, one VDOM at a time) and compares its policy
+  with a site's zones and flows: which flows it permits, partly permits or denies and by which policy, in the
+  firewall's own order with the implicit deny at the end. Findings `allowed-flow-without-policy`,
+  `flow-without-policy`, `policy-permits-denied-flow`, `policy-any-into-control`, `vip-into-ot` and
+  `policy-without-flow`; `--json`, `--fail-on`, and `--suggest-zone-map` for the interface networks no zone
+  holds. Read only: no flows, evidence, conduits or devices are written. The policy model in
+  `netbox_ot/firewall/` is vendor-neutral, so other firewalls need only a parser.
+  [Comparing a firewall's policy](docs/firewall-compare.md)
+
 ## 0.8.0 (2026-11-20)
 
 Minor release with one breaking change, enhancements, fixes and new features: the importer fails closed on

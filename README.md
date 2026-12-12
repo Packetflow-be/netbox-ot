@@ -61,6 +61,10 @@ zone register.
   1:1 NAT, firmware and every connection that leaves the machine, as SVG, print and CSV for the technical file
   of the Machinery Regulation. [Machine drawing](https://github.com/Packetflow-be/netbox-ot/blob/main/docs/machine-drawing.md)
 - **Vendor-neutral firewall rules** from the allowed flows. [Firewall rules](https://github.com/Packetflow-be/netbox-ot/blob/main/docs/firewall-rules.md)
+- **Firewall policy against the flows**: a FortiGate configuration file, compared with what runs and what was
+  decided: allowed flows the policy denies, denied flows it permits, `all` rules into control zones, port
+  forwards into OT, rules no flow explains. Reads only.
+  [Comparing a firewall's policy](https://github.com/Packetflow-be/netbox-ot/blob/main/docs/firewall-compare.md)
 - **Lifecycle**: end of support per device from netbox-lifecycle (device type and modules), checks for
   unsupported devices in secure zones, and a firmware version field on devices and modules.
   [Companion plugins](https://github.com/Packetflow-be/netbox-ot/blob/main/docs/companions.md)

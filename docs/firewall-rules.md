@@ -12,8 +12,9 @@ zone, and a flow through a broker gives one rule from each end's zone to the bro
 - Flows without a verdict are not exported; not-allowed and expired flows become deny rules on request.
 - Ports the capture did not show are filled in from the protocol's defaults and flagged.
 - A layer-2 protocol (GOOSE, EtherCAT) is flagged as not enforceable by a routed firewall.
-- The plugin writes no vendor syntax and reads no vendor configuration: the export is the input for your own
-  conversion or review.
+- The plugin writes no vendor syntax: the export is the input for your own conversion or review. To check an
+  existing firewall against the flows instead, read its configuration with `ot_firewall_compare`
+  ([Comparing a firewall's policy](firewall-compare.md)).
 
 Where to get it:
 
