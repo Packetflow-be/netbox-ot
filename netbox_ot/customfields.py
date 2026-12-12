@@ -197,14 +197,39 @@ def get_importance(obj):
     return (value, role) if value else ('', None)
 
 
+def _contact_id(obj, name):
+    # A pk, as NetBox stores an object custom field. Anything else (a field an admin made as text or multi-object
+    # with create_custom_fields off) is not an owner the register can resolve
+    value = _value(obj, name)
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else None
+
+
 def get_owner_id(obj):
     """The pk of the contact in the asset's own owner field, or None."""
-    return _value(obj, OWNER_CF_NAME) or None
+    return _contact_id(obj, OWNER_CF_NAME)
 
 
 def get_supplier_id(obj):
     """The pk of the contact that supplies or maintains the asset, or None."""
-    return _value(obj, SUPPLIER_CF_NAME) or None
+    return _contact_id(obj, SUPPLIER_CF_NAME)
+
+
+def get_contacts(ids, user=None):
+    """
+    (contacts, hidden) for owner and supplier pks: the contacts `user` may view, by pk, and the pks of contacts
+    that exist but the user may not view. A pk whose contact was deleted is in neither: NetBox leaves it in the
+    custom field, and the asset counts as having none.
+    """
+    from tenancy.models import Contact
+
+    ids = {i for i in ids if i}
+    if not ids:
+        return {}, set()
+    contacts = Contact.objects.filter(pk__in=ids)
+    visible = (contacts.restrict(user, 'view') if user is not None else contacts).in_bulk()
+    missing = ids - visible.keys()
+    hidden = set(Contact.objects.filter(pk__in=missing).values_list('pk', flat=True)) if missing else set()
+    return visible, hidden
 
 
 def get_support_contract(obj):

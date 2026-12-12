@@ -80,7 +80,9 @@ table or as JSON.
 Its **Assets** table has one row per device and virtual machine in a zone: zones, role, Purdue level,
 importance, owner, supplier, support contract, firmware and end of support. Importance comes from the asset, else
 from its device role (marked *role*); the owner from the asset, else the accountable person of its zone (marked
-*zone*). An asset whose zone has no accountable person either shows *none*: that is the row to fix first. Set a
+*zone*). An asset whose zone has no accountable person either shows *none*: that is the row to fix first. An
+owner of its own that you may not view (no permission on that contact) shows as *not visible to you*, never as
+the zone's person; in the CSV and JSON its `owner` is empty and `owner_from` is `asset`. Set a
 starting importance per device role once, then raise or lower single assets.
 
 With [system requirements](requirements.md) recorded, the register also lists, per zone and conduit, the

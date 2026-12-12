@@ -8,7 +8,7 @@ import io
 import re
 
 from django.db import models
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.utils import timezone
 
 from dcim.models import Device
@@ -20,6 +20,7 @@ from . import __version__, lifecycle, sl
 from .checks import run_checks, summary
 from .choices import ImportanceChoices
 from .customfields import (
+    get_contacts,
     get_firmware_version,
     get_importance,
     get_owner_id,
@@ -87,7 +88,9 @@ def build_register(site, user=None):
     def related(lookup, queryset):
         # Object permissions only filter the top-level queryset: the lists inside a zone, conduit or flow (its
         # devices, zones, flows, hops) are limited to what the user may view as well
-        return RestrictedPrefetch(lookup, user, 'view', queryset=queryset) if user is not None else lookup
+        if user is None:
+            return Prefetch(lookup, queryset=queryset)
+        return RestrictedPrefetch(lookup, user, 'view', queryset=queryset)
 
     zones = visible(Zone.objects.filter(site=site)).select_related('parent', 'accountable').prefetch_related(
         related('devices', Device.objects.select_related('role')),
@@ -154,7 +157,7 @@ def build_register(site, user=None):
             '_object': f,
         })
     findings = run_checks(site=site, user=user)
-    asset_rows = _asset_rows(zones, ends, visible)
+    asset_rows = _asset_rows(zones, ends, user)
     requirement_rows = _requirement_rows(zones, conduits, visible)
     return {
         'site': site,
@@ -170,26 +173,25 @@ def build_register(site, user=None):
     }
 
 
-def _asset_rows(zones, ends, visible):
+def _asset_rows(zones, ends, user):
     """
     One row per device and virtual machine in the zones. The owner is the asset's own, else the accountable
-    person of its zones; the importance its own, else its role's.
+    person of its zones; the importance its own, else its role's. An owner of its own that the user may not view
+    stays the asset's (owner empty, owner_from 'asset'): the zone's person is not shown in its place.
     """
-    from tenancy.models import Contact
-
     assets = {}
     for z in zones:
         for obj in list(z.devices.all()) + list(z.virtual_machines.all()):
             assets.setdefault((obj._meta.model_name, obj.pk), (obj, []))[1].append(z)
-    ids = {i for obj, _zones in assets.values() for i in (get_owner_id(obj), get_supplier_id(obj)) if i}
-    contacts = {c.pk: c for c in visible(Contact.objects.filter(pk__in=ids))} if ids else {}
+    contacts, hidden = get_contacts(
+        (i for obj, _zones in assets.values() for i in (get_owner_id(obj), get_supplier_id(obj))), user)
     labels = dict(ImportanceChoices.CHOICES)
     rows = []
     for (kind, _pk), (obj, in_zones) in sorted(assets.items(), key=lambda item: (item[1][0].name or '', item[0])):
         importance, from_role = get_importance(obj)
         owner = contacts.get(get_owner_id(obj))
-        owner_from = 'asset' if owner else ''
-        if owner is None:
+        owner_from = 'asset' if owner or get_owner_id(obj) in hidden else ''
+        if owner is None and not owner_from:
             accountable = list(dict.fromkeys(str(z.accountable) for z in in_zones if z.accountable_id))
             owner, owner_from = ', '.join(accountable), 'zone' if accountable else ''
         end = ends.get(obj.pk) if kind == 'device' else None

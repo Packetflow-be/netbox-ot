@@ -5,7 +5,9 @@ The asset table of the zone register and the custom fields behind it: importance
 import csv
 import io
 
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from dcim.models import Device, DeviceRole, DeviceType, Manufacturer, Site
@@ -21,6 +23,7 @@ from netbox_ot.customfields import (
     OWNER_CF_NAME,
     SUPPLIER_CF_NAME,
     get_importance,
+    get_owner_id,
 )
 from netbox_ot.models import Zone
 from netbox_ot.register import ASSET_COLUMNS, build_register, register_csv, register_json
@@ -116,6 +119,20 @@ class AssetRegisterTest(TestCase):
         self.assertEqual(plc['owner'], 'Process engineer')
         self.assertNotIn('_object', plc)
 
+    def test_deleted_owner_falls_back_to_zone(self):
+        """NetBox leaves a deleted contact's pk in the custom field: the asset then has no owner of its own."""
+        self.engineer.delete()
+        row = {r['asset']: r for r in build_register(self.site)['assets']}['plc1']
+        self.assertEqual((row['owner'], row['owner_from']), ('Plant manager', 'zone'))
+
+    def test_owner_field_of_another_type(self):
+        """With create_custom_fields off an admin may make the fields as text or multi-object: no crash."""
+        Device.objects.filter(pk=self.plc2.pk).update(custom_field_data={
+            OWNER_CF_NAME: 'Jan', SUPPLIER_CF_NAME: [self.integrator.pk]})
+        self.assertIsNone(get_owner_id(Device(custom_field_data={OWNER_CF_NAME: True})))
+        row = {r['asset']: r for r in build_register(self.site)['assets']}['plc2']
+        self.assertEqual((row['owner'], row['owner_from'], row['supplier']), ('Plant manager', 'zone', ''))
+
 
 class AssetViewsTest(NetBoxTestCase):
     user_permissions = (
@@ -147,7 +164,36 @@ class AssetViewsTest(NetBoxTestCase):
         self.assertContains(response, 'accountable for')
 
     def test_owner_hidden_without_contact_permission(self):
-        """Without view_contact the asset's own owner is not shown; the register falls back to the zone."""
+        """
+        Without view_contact the asset's own owner is not shown, and the zone's accountable person is not shown in
+        its place: that would name the wrong owner.
+        """
         self.remove_permissions('tenancy.view_contact')
         rows = {row['asset']: row for row in build_register(self.site, user=self.user)['assets']}
-        self.assertEqual((rows['plc1']['owner_from'], rows['plc1']['supplier']), ('zone', ''))
+        self.assertEqual(
+            (rows['plc1']['owner'], rows['plc1']['owner_from'], rows['plc1']['supplier']), ('', 'asset', ''))
+        self.assertEqual((rows['plc2']['owner'], rows['plc2']['owner_from']), ('Plant manager', 'zone'))
+        response = self.client.get(reverse('dcim:site_ot_register', kwargs={'pk': self.site.pk}))
+        self.assertContains(response, 'not visible to you')
+        response = self.client.get(self.plc.get_absolute_url())
+        self.assertContains(response, 'Not visible to you')
+        self.assertNotContains(response, 'accountable for')
+
+    def test_queries_do_not_grow_with_assets(self):
+        """Roles and contacts are fetched once for the whole asset table, not per asset."""
+        def asset_queries():
+            with CaptureQueriesContext(connection) as ctx:
+                build_register(self.site, user=self.user)
+            return [q['sql'] for q in ctx.captured_queries
+                    if 'dcim_devicerole' in q['sql'] or 'tenancy_contact' in q['sql']]
+
+        before = asset_queries()
+        device_type = self.plc.device_type
+        for i in range(3):
+            role = DeviceRole.objects.create(name=f'Role {i}', slug=f'role-{i}',
+                                             custom_field_data={IMPORTANCE_CF_NAME: 'low'})
+            contact = Contact.objects.create(name=f'Contact {i}')
+            self.cell.devices.add(Device.objects.create(
+                name=f'extra{i}', site=self.site, device_type=device_type, role=role,
+                custom_field_data={OWNER_CF_NAME: contact.pk, SUPPLIER_CF_NAME: contact.pk}))
+        self.assertEqual(len(asset_queries()), len(before))

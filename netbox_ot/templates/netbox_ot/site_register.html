@@ -60,7 +60,7 @@
               <tr>
                 <td>{{ a.asset }}</td><td>{{ a.zones }}</td><td>{{ a.role|placeholder }}</td><td>{{ a.purdue_level|placeholder }}</td>
                 <td>{% if a.importance %}{{ a.importance }}{% if a.importance_from == 'role' %} <span class="text-muted small">({% trans "role" %})</span>{% endif %}{% else %}{{ ''|placeholder }}{% endif %}</td>
-                <td>{% if a.owner %}{{ a.owner }}{% if a.owner_from == 'zone' %} <span class="text-muted small">({% trans "zone" %})</span>{% endif %}{% else %}<span class="text-danger">{% trans "none" %}</span>{% endif %}</td>
+                <td>{% if a.owner %}{{ a.owner }}{% if a.owner_from == 'zone' %} <span class="text-muted small">({% trans "zone" %})</span>{% endif %}{% elif a.owner_from == 'asset' %}<span class="text-muted">{% trans "not visible to you" %}</span>{% else %}<span class="text-danger">{% trans "none" %}</span>{% endif %}</td>
                 <td>{{ a.supplier|placeholder }}</td><td>{{ a.support_contract|placeholder }}</td>
                 <td>{{ a.firmware|placeholder }}</td><td class="text-nowrap">{{ a.end_of_support|placeholder }}</td>
               </tr>
