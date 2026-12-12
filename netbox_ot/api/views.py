@@ -14,6 +14,8 @@ from ..checks import SEVERITIES, run_checks
 from ..choices import PurdueLevelChoices
 from ..machine import Scope, build_machine, machine_json
 from ..models import (
+    Advisory,
+    AdvisoryMatch,
     Conduit,
     Fieldbus,
     Flow,
@@ -29,6 +31,8 @@ from ..overview import build_overview, overview_json
 from ..register import build_register, register_json
 from ..rules import build_rules
 from .serializers import (
+    AdvisoryMatchSerializer,
+    AdvisorySerializer,
     ConduitSerializer,
     FieldbusSerializer,
     FlowHopSerializer,
@@ -72,6 +76,19 @@ class FlowHopViewSet(NetBoxModelViewSet):
     queryset = FlowHop.objects.select_related('flow', 'device', 'virtual_machine', 'tunnel').prefetch_related('tags')
     serializer_class = FlowHopSerializer
     filterset_class = filtersets.FlowHopFilterSet
+
+
+class AdvisoryViewSet(NetBoxModelViewSet):
+    queryset = Advisory.objects.defer('document').prefetch_related('tags')
+    serializer_class = AdvisorySerializer
+    filterset_class = filtersets.AdvisoryFilterSet
+
+
+class AdvisoryMatchViewSet(NetBoxModelViewSet):
+    queryset = AdvisoryMatch.objects.select_related('advisory', 'device', 'module', 'decided_by').defer(
+        'advisory__document').prefetch_related('tags')
+    serializer_class = AdvisoryMatchSerializer
+    filterset_class = filtersets.AdvisoryMatchFilterSet
 
 
 class SystemRequirementViewSet(NetBoxModelViewSet):

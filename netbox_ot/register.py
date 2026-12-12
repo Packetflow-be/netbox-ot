@@ -15,14 +15,14 @@ from ipam.models import Prefix
 from utilities.querysets import RestrictedPrefetch
 from virtualization.models import VirtualMachine
 
-from . import __version__, lifecycle, sl
+from . import __version__, advisories, lifecycle, sl
 from .checks import run_checks, summary
 from .customfields import get_purdue_level
 from .models import Conduit, Flow, FlowHop, RiskAssessment, Zone
 
 ZONE_COLUMNS = (
     'zone', 'type', 'purdue_level', 'parent', 'sl_target', 'sl_achieved', 'accountable', 'wireless',
-    'temporary_devices', 'devices', 'end_of_support', 'virtual_machines', 'prefixes', 'risk_assessment',
+    'temporary_devices', 'devices', 'end_of_support', 'advisories', 'virtual_machines', 'prefixes', 'risk_assessment',
     'residual_risk', 'tolerable_risk', 'next_review', 'description',
 )
 CONDUIT_COLUMNS = (
@@ -90,6 +90,7 @@ def build_register(site, user=None):
     ).order_by('source_zone__name', 'destination_zone__name', 'name')
     zones = list(zones)
     ends = lifecycle.end_of_support({d.pk: d for z in zones for d in z.devices.all()}.values())
+    open_advisories = advisories.open_matches([d.pk for z in zones for d in z.devices.all()], visible)
     zone_rows = []
     for z in zones:
         zone_rows.append({
@@ -102,6 +103,11 @@ def build_register(site, user=None):
             'end_of_support': ', '.join(
                 f'{d.name} ({ends[d.pk].date.isoformat()})' for d in z.devices.all()
                 if d.pk in ends and (ends[d.pk].passed or ends[d.pk].ahead)
+            ),
+            # Security advisories still open (affected, needs review) on the zone's devices and their modules
+            'advisories': '; '.join(
+                f'{d.name}: ' + ', '.join(f'{m.advisory} ({m.get_status_display()})' for m in open_advisories[d.pk])
+                for d in z.devices.all() if d.pk in open_advisories
             ),
             'virtual_machines': ', '.join(v.name for v in z.virtual_machines.all()),
             'prefixes': ', '.join(str(p.prefix) for p in z.prefixes.all()),

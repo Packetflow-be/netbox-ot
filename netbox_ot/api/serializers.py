@@ -2,7 +2,7 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from dcim.api.serializers import DeviceSerializer, SiteSerializer
+from dcim.api.serializers import DeviceSerializer, ModuleSerializer, SiteSerializer
 from dcim.models import Device
 from ipam.api.serializers import PrefixSerializer
 from ipam.api.serializers_.services import PortMappingsField
@@ -16,6 +16,8 @@ from vpn.api.serializers import TunnelSerializer
 
 from ..choices import (
     AccessChoices,
+    AdvisoryMatchedOnChoices,
+    AdvisoryMatchStatusChoices,
     ConnectionChoices,
     FieldbusMediumChoices,
     FlowAllowedChoices,
@@ -33,6 +35,8 @@ from ..choices import (
     ZoneTypeChoices,
 )
 from ..models import (
+    Advisory,
+    AdvisoryMatch,
     Conduit,
     Fieldbus,
     Flow,
@@ -46,9 +50,9 @@ from ..models import (
 )
 
 __all__ = (
-    'ConduitSerializer', 'FieldbusSerializer', 'FlowHopSerializer', 'FlowSerializer', 'IndustrialServiceSerializer',
-    'RequirementStatusSerializer', 'RiskAssessmentSerializer', 'RiskScenarioSerializer', 'SystemRequirementSerializer',
-    'ZoneSerializer',
+    'AdvisoryMatchSerializer', 'AdvisorySerializer', 'ConduitSerializer', 'FieldbusSerializer', 'FlowHopSerializer',
+    'FlowSerializer', 'IndustrialServiceSerializer', 'RequirementStatusSerializer', 'RiskAssessmentSerializer',
+    'RiskScenarioSerializer', 'SystemRequirementSerializer', 'ZoneSerializer',
 )
 
 
@@ -348,3 +352,34 @@ class RiskScenarioSerializer(PrimaryModelSerializer):
         )
         brief_fields = ('id', 'url', 'display', 'name', 'description')
 
+
+
+class AdvisorySerializer(PrimaryModelSerializer):
+    """An advisory; the CSAF document itself is left out of the REST API (it is large): GraphQL has it."""
+
+    class Meta:
+        model = Advisory
+        fields = (
+            'id', 'url', 'display_url', 'display', 'identifier', 'title', 'publisher', 'version', 'published',
+            'updated', 'cvss_score', 'severity', 'cves', 'link', 'source', 'description', 'owner', 'comments', 'tags',
+            'custom_fields', 'created', 'last_updated',
+        )
+        brief_fields = ('id', 'url', 'display', 'identifier', 'title', 'cvss_score', 'description')
+
+
+class AdvisoryMatchSerializer(PrimaryModelSerializer):
+    advisory = AdvisorySerializer(nested=True)
+    device = DeviceSerializer(nested=True)
+    module = ModuleSerializer(nested=True, required=False, allow_null=True)
+    status = ChoiceField(choices=AdvisoryMatchStatusChoices, required=False)
+    matched_on = ChoiceField(choices=AdvisoryMatchedOnChoices, read_only=True)
+    decided_by = ContactSerializer(nested=True, required=False, allow_null=True)
+
+    class Meta:
+        model = AdvisoryMatch
+        fields = (
+            'id', 'url', 'display_url', 'display', 'advisory', 'device', 'module', 'status', 'matched_on', 'products',
+            'firmware_version', 'evidence', 'remediation', 'decided_by', 'decided_on', 'description', 'owner',
+            'comments', 'tags', 'custom_fields', 'created', 'last_updated',
+        )
+        brief_fields = ('id', 'url', 'display', 'status', 'description')

@@ -11,6 +11,7 @@ from .customfields import get_firmware_version, get_purdue_level
 from .models import Conduit, Fieldbus, Flow, IndustrialService, Zone
 
 PANEL_FLOWS = 20
+PANEL_MATCHES = 10
 
 
 def _address_in_evidence(ip):
@@ -90,4 +91,39 @@ class AssetOTPanel(PluginTemplateExtension):
         })
 
 
-template_extensions = [AssetOTPanel]
+class AssetAdvisoriesPanel(PluginTemplateExtension):
+    """The security advisories matched to a device (with its modules) or a module: open ones first."""
+    models = ['dcim.device', 'dcim.module']
+
+    def left_page(self):
+        from django.urls import reverse
+
+        from .choices import AdvisoryMatchStatusChoices
+        from .models import AdvisoryMatch
+
+        obj = self.context['object']
+        user = self.context['request'].user
+        if not user.has_perm('netbox_ot.view_advisorymatch'):
+            return ''
+        is_device = obj._meta.model_name == 'device'
+        field = 'device' if is_device else 'module'
+        matches = AdvisoryMatch.objects.restrict(user, 'view').filter(**{field: obj})
+        total = matches.count()
+        if not total:
+            return ''
+        status_order = {s: i for i, s in enumerate(AdvisoryMatchStatusChoices.values())}
+        shown = sorted(
+            matches.select_related('advisory', 'module__module_bay').defer('advisory__document'),
+            key=lambda m: (status_order.get(m.status, 9), -(m.advisory.cvss_score or 0), m.advisory.identifier),
+        )[:PANEL_MATCHES]
+        return self.render('netbox_ot/inc/advisory_panel.html', extra_context={
+            'matches': shown,
+            'total': total,
+            'more': total > len(shown),
+            'open_count': matches.filter(status__in=AdvisoryMatchStatusChoices.OPEN).count(),
+            'show_module': is_device,
+            'list_url': reverse('plugins:netbox_ot:advisorymatch_list') + f'?{field}_id={obj.pk}',
+        })
+
+
+template_extensions = [AssetOTPanel, AssetAdvisoriesPanel]

@@ -149,8 +149,10 @@ PLUGINS_CONFIG = {
 ## Permissions
 
 The plugin uses NetBox's object permissions for its models (zone, conduit, flow, flow hop, risk assessment,
-system requirement, requirement status, industrial service, fieldbus). Users who view flows also need view
-permission on zones (a flow shows its zones). The access map needs `view_flow`; the checks and the zone register need `view_zone`.
+system requirement, requirement status, industrial service, fieldbus, advisory, advisory match). Users who view
+flows also need view permission on zones (a flow shows its zones). The access map needs `view_flow`; the checks and
+the zone register need `view_zone`; the advisory panels and the register's advisory column need
+`view_advisorymatch`.
 
 Permissions with constraints work as for NetBox's own objects: give an integrator or a plant team
 `view` on zones with `{"site__slug": "plant-1"}` (and on flows with

@@ -421,3 +421,36 @@ class RequirementEditionChoices(ChoiceSet):
     CHOICES = (
         (IEC_62443_3_3_2013, 'IEC 62443-3-3:2013'),
     )
+
+
+class AdvisoryMatchStatusChoices(ChoiceSet):
+    """
+    Whether a security advisory applies to a device or module. The import never says *affected* on a match by name
+    alone or without a firmware version it can compare: those are *needs review* until a person decides.
+    """
+    AFFECTED = 'affected'
+    NEEDS_REVIEW = 'needs-review'
+    FIXED = 'fixed'
+    NOT_AFFECTED = 'not-affected'
+
+    CHOICES = (
+        Choice(AFFECTED, _('Affected'), color='red'),
+        Choice(NEEDS_REVIEW, _('Needs review'), color='orange'),
+        Choice(FIXED, _('Fixed'), color='green'),
+        Choice(NOT_AFFECTED, _('Not affected'), color='gray'),
+    )
+    # Still to act on
+    OPEN = (AFFECTED, NEEDS_REVIEW)
+
+
+class AdvisoryMatchedOnChoices(ChoiceSet):
+    """What tied an advisory's product to the asset."""
+    PART_NUMBER = 'part-number'
+    MODEL = 'model'
+    MANUAL = 'manual'
+
+    CHOICES = (
+        Choice(PART_NUMBER, _('Manufacturer and part number'), color='green'),
+        Choice(MODEL, _('Manufacturer and model name only'), color='orange'),
+        Choice(MANUAL, _('Added by hand'), color='blue'),
+    )

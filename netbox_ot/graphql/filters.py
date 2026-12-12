@@ -11,8 +11,9 @@ from tenancy.graphql.filter_mixins import TenancyFilterMixin
 from .. import models
 
 __all__ = (
-    'ConduitFilter', 'FieldbusFilter', 'FlowFilter', 'FlowHopFilter', 'IndustrialServiceFilter',
-    'RequirementStatusFilter', 'RiskAssessmentFilter', 'RiskScenarioFilter', 'SystemRequirementFilter', 'ZoneFilter',
+    'AdvisoryFilter', 'AdvisoryMatchFilter', 'ConduitFilter', 'FieldbusFilter', 'FlowFilter', 'FlowHopFilter',
+    'IndustrialServiceFilter', 'RequirementStatusFilter', 'RiskAssessmentFilter', 'RiskScenarioFilter',
+    'SystemRequirementFilter', 'ZoneFilter',
 )
 
 
@@ -128,3 +129,20 @@ class RequirementStatusFilter(PrimaryModelFilter):
     status: StrFilterLookup[str] | None = strawberry_django.filter_field()
     risk_assessment_id: ID | None = strawberry_django.filter_field()
     assessed_by_id: ID | None = strawberry_django.filter_field()
+
+
+@register_filter(models.Advisory, lookups=True)
+class AdvisoryFilter(PrimaryModelFilter):
+    identifier: StrFilterLookup[str] | None = strawberry_django.filter_field()
+    title: StrFilterLookup[str] | None = strawberry_django.filter_field()
+    publisher: StrFilterLookup[str] | None = strawberry_django.filter_field()
+
+
+@register_filter(models.AdvisoryMatch, lookups=True)
+class AdvisoryMatchFilter(PrimaryModelFilter):
+    advisory_id: ID | None = strawberry_django.filter_field()
+    device_id: ID | None = strawberry_django.filter_field()
+    module_id: ID | None = strawberry_django.filter_field()
+    status: StrFilterLookup[str] | None = strawberry_django.filter_field()
+    matched_on: StrFilterLookup[str] | None = strawberry_django.filter_field()
+    decided_by_id: ID | None = strawberry_django.filter_field()

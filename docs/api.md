@@ -18,6 +18,8 @@ field.
 | `requirement-statuses/` | Status of a requirement per zone or conduit |
 | `industrial-services/` | Industrial services on devices and VMs |
 | `fieldbuses/` | Fieldbuses |
+| `advisories/` | Security advisories (CSAF); the document itself only through GraphQL and the advisory page ([Security advisories](advisories.md)) |
+| `advisory-matches/` | An advisory against a device or module, with its status (affected, needs review, fixed, not affected) |
 
 Security level vectors (SL-T, SL-A) are lists of seven levels in FR order IAC, UC, SI, DC, RDF, TRE, RA. A
 flow's ports are in `port_mappings`, in NetBox's `protocol/port` format (`tcp/502`).
@@ -41,7 +43,7 @@ Useful flow filters: `site_id`, `source_zone_id`, `destination_zone_id`, `condui
 Each object has a single and a list query: `ot_zone` / `ot_zone_list`, `ot_conduit(_list)`,
 `ot_flow(_list)`, `ot_flow_hop(_list)`, `ot_risk_assessment(_list)`, `ot_risk_scenario(_list)`,
 `ot_system_requirement(_list)`, `ot_requirement_status(_list)`,
-`ot_fieldbus(_list)` and `ot_industrial_service(_list)`.
+`ot_fieldbus(_list)`, `ot_industrial_service(_list)`, `ot_advisory(_list)` and `ot_advisory_match(_list)`.
 
 Paginate every list query, as for NetBox's own objects: `pagination: {limit: 50}` with `offset`, or `start`
 (the last `id` you received + 1) to page through large sites. Ask for `id` when you page with `start`.
@@ -68,6 +70,7 @@ Paginate every list query, as for NetBox's own objects: `pagination: {limit: 50}
 | `ot_check [--site <slug>] [--fail-on ...] [--json]` | Runs the consistency checks; exit status 1 on findings |
 | `ot_rules [--site <slug>] [--device <firewall>] [--format csv\|json]` | Exports firewall rules |
 | `ot_requirements [--csv FILE] [--dry-run]` | Loads the IEC 62443-3-3 requirement identifiers, and levels and wording from your copy ([System requirements](requirements.md)) |
+| `ot_advisories --source <file\|dir\|URL> [--since DATE] [--rematch] [--dry-run]` | Reads CSAF security advisories and matches them to devices and modules ([Security advisories](advisories.md)) |
 
-With netbox-branching installed, all five take `--branch NAME`, and `ot_demo` and `ot_import` also `--main`
+With netbox-branching installed, all six take `--branch NAME`, and `ot_demo`, `ot_import` and `ot_advisories` also `--main`
 (see [Working in a branch](branching.md)). `ot_demo` takes `--user` for the change log.

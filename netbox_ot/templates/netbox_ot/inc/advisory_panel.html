@@ -1,0 +1,39 @@
+{% load i18n %}
+{# Security advisories matched to this device (and its modules) or to this module #}
+<div class="card">
+  <h2 class="card-header">
+    {% trans "Security advisories" %}
+    {% if open_count %}<span class="badge text-bg-red ms-1">{% blocktrans count n=open_count %}{{ n }} open{% plural %}{{ n }} open{% endblocktrans %}</span>{% endif %}
+  </h2>
+  {% if matches %}
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>{% trans "Advisory" %}</th>
+            {% if show_module %}<th>{% trans "Module" %}</th>{% endif %}
+            <th>{% trans "CVSS" %}</th>
+            <th>{% trans "Status" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in matches %}
+            <tr>
+              <td><a href="{{ m.get_absolute_url }}">{{ m.advisory.identifier }}</a> <span class="text-muted small">{{ m.advisory.title|truncatechars:90 }}</span></td>
+              {% if show_module %}<td>{% if m.module %}{{ m.module.module_bay.name|default:m.module }}{% else %}{{ ''|placeholder }}{% endif %}</td>{% endif %}
+              <td>{{ m.advisory.cvss_score|placeholder }}</td>
+              <td>{% badge m.get_status_display bg_color=m.get_status_color %}{% if m.decided_on %} <span class="text-muted small">{% trans "decided" %}</span>{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if more %}
+      <div class="card-footer">
+        <a href="{{ list_url }}">{% blocktrans with n=total %}All {{ n }} matches{% endblocktrans %}</a>
+      </div>
+    {% endif %}
+  {% else %}
+    <div class="card-body text-muted">{% trans "No advisory matched" %}</div>
+  {% endif %}
+</div>

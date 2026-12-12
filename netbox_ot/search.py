@@ -1,6 +1,7 @@
 from netbox.search import SearchIndex
 
 from .models import (
+    Advisory,
     Conduit,
     Fieldbus,
     Flow,
@@ -114,8 +115,19 @@ class RiskScenarioIndex(SearchIndex):
     display_attrs = ('assessment', 'threat_source', 'residual_risk')
 
 
+class AdvisoryIndex(SearchIndex):
+    model = Advisory
+    fields = (
+        ('identifier', 100),
+        ('title', 300),
+        ('description', 500),
+        ('comments', 5000),
+    )
+    display_attrs = ('publisher', 'updated', 'cvss_score')
+
+
 indexes = (
     ZoneIndex, ConduitIndex, FlowIndex, RiskAssessmentIndex, RiskScenarioIndex, SystemRequirementIndex,
     RequirementStatusIndex,
-    FieldbusIndex, IndustrialServiceIndex,
+    FieldbusIndex, IndustrialServiceIndex, AdvisoryIndex,
 )

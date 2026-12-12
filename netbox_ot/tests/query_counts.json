@@ -1,4 +1,8 @@
 {
+  "advisory:api_list_objects": 12,
+  "advisory:list_objects_with_permission": 16,
+  "advisorymatch:api_list_objects": 12,
+  "advisorymatch:list_objects_with_permission": 18,
   "conduit:api_list_objects": 16,
   "conduit:list_objects_with_permission": 19,
   "fieldbus:api_list_objects": 12,

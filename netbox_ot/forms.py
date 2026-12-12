@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.postgres.forms import SimpleArrayField
 from django.utils.translation import gettext_lazy as _
 
-from dcim.models import Device, Location, Site
+from dcim.models import Device, Location, Manufacturer, Module, Site
 from extras.models import Tag
 from ipam.forms.bulk_import import ServicePortMappingsImportMixin
 from ipam.forms.fields import PortMappingField
@@ -36,6 +36,8 @@ from . import risk, sl
 from .accessmap import VERDICT_CHOICES
 from .choices import (
     AccessChoices,
+    AdvisoryMatchedOnChoices,
+    AdvisoryMatchStatusChoices,
     ConnectionChoices,
     FieldbusMediumChoices,
     FlowAllowedChoices,
@@ -53,6 +55,8 @@ from .choices import (
     ZoneTypeChoices,
 )
 from .models import (
+    Advisory,
+    AdvisoryMatch,
     Conduit,
     Fieldbus,
     Flow,
@@ -68,6 +72,14 @@ from .models import (
 
 __all__ = (
     'AccessMapFilterForm',
+    'AdvisoryBulkEditForm',
+    'AdvisoryFilterForm',
+    'AdvisoryForm',
+    'AdvisoryImportForm',
+    'AdvisoryMatchBulkEditForm',
+    'AdvisoryMatchFilterForm',
+    'AdvisoryMatchForm',
+    'AdvisoryMatchImportForm',
     'ChecksFilterForm',
     'ConduitBulkEditForm',
     'ConduitFilterForm',
@@ -1504,3 +1516,146 @@ class PluginSettingsForm(forms.ModelForm):
         if name and name != self.instance.default_branch and name not in branch_names(ready_only=True):
             raise forms.ValidationError(_('No branch of that name is ready.'))
         return name
+
+
+#
+# Security advisories (CSAF) and their matches to devices and modules
+#
+
+class AdvisoryForm(PrimaryModelForm):
+    fieldsets = (
+        FieldSet('identifier', 'title', 'publisher', 'version', 'published', 'updated', 'description', 'tags',
+                 name=_('Advisory')),
+        FieldSet('cvss_score', 'severity', 'cves', 'link', name=_('Severity and references')),
+    )
+
+    class Meta:
+        model = Advisory
+        fields = (
+            'identifier', 'title', 'publisher', 'version', 'published', 'updated', 'cvss_score', 'severity', 'cves',
+            'link', 'description', 'owner', 'comments', 'tags',
+        )
+        widgets = {'published': DateTimePicker(), 'updated': DateTimePicker()}
+
+
+class AdvisoryBulkEditForm(PrimaryModelBulkEditForm):
+    model = Advisory
+    fieldsets = (FieldSet('description'),)
+    nullable_fields = ('description', 'comments')
+
+
+class AdvisoryImportForm(PrimaryModelImportForm):
+    class Meta:
+        model = Advisory
+        fields = (
+            'identifier', 'title', 'publisher', 'version', 'published', 'updated', 'cvss_score', 'severity', 'cves',
+            'link', 'description', 'owner', 'comments', 'tags',
+        )
+
+
+class AdvisoryFilterForm(PrimaryModelFilterSetForm):
+    model = Advisory
+    fieldsets = (
+        FieldSet('q', 'filter_id', 'tag'),
+        FieldSet('publisher', 'cve', 'cvss_score__gte', 'match_status', 'zone_id', name=_('Advisory')),
+    )
+    publisher = forms.CharField(label=_('Publisher'), required=False)
+    cve = forms.CharField(label=_('CVE'), required=False)
+    cvss_score__gte = forms.DecimalField(label=_('CVSS at least'), required=False, min_value=0, max_value=10)
+    match_status = forms.MultipleChoiceField(
+        label=_('Has a match that is'), choices=AdvisoryMatchStatusChoices, required=False,
+    )
+    zone_id = DynamicModelMultipleChoiceField(queryset=Zone.objects.all(), required=False, label=_('Zone'))
+    tag = TagFilterField(model)
+
+
+class AdvisoryMatchForm(PrimaryModelForm):
+    advisory = DynamicModelChoiceField(label=_('Advisory'), queryset=Advisory.objects.all())
+    device = DynamicModelChoiceField(label=_('Device'), queryset=Device.objects.all())
+    module = DynamicModelChoiceField(
+        label=_('Module'), queryset=Module.objects.all(), required=False, query_params={'device_id': '$device'},
+        help_text=AdvisoryMatch._meta.get_field('module').help_text,
+    )
+    decided_by = DynamicModelChoiceField(label=_('Decided by'), queryset=Contact.objects.all(), required=False)
+
+    fieldsets = (
+        FieldSet('advisory', 'device', 'module', 'status', 'description', 'tags', name=_('Advisory match')),
+        FieldSet('decided_by', 'decided_on', name=_('Decision')),
+        FieldSet('firmware_version', 'products', 'evidence', 'remediation', name=_('Evidence')),
+    )
+
+    class Meta:
+        model = AdvisoryMatch
+        fields = (
+            'advisory', 'device', 'module', 'status', 'firmware_version', 'products', 'evidence', 'remediation',
+            'decided_by', 'decided_on', 'description', 'owner', 'comments', 'tags',
+        )
+        widgets = {
+            'decided_on': DatePicker(),
+            'products': forms.Textarea(attrs={'rows': 3}),
+            'evidence': forms.Textarea(attrs={'rows': 3}),
+            'remediation': forms.Textarea(attrs={'rows': 3}),
+        }
+
+
+class AdvisoryMatchBulkEditForm(PrimaryModelBulkEditForm):
+    status = forms.ChoiceField(label=_('Status'), choices=add_blank_choice(AdvisoryMatchStatusChoices), required=False)
+    decided_by = DynamicModelChoiceField(label=_('Decided by'), queryset=Contact.objects.all(), required=False)
+    decided_on = forms.DateField(label=_('Decided on'), required=False, widget=DatePicker())
+
+    model = AdvisoryMatch
+    fieldsets = (FieldSet('status', 'decided_by', 'decided_on', 'description'),)
+    nullable_fields = ('decided_by', 'decided_on', 'description', 'comments')
+
+
+class AdvisoryMatchImportForm(PrimaryModelImportForm):
+    advisory = CSVModelChoiceField(
+        label=_('Advisory'), queryset=Advisory.objects.all(), to_field_name='identifier',
+        help_text=_('Identifier of the advisory, e.g. SSA-123456'),
+    )
+    device = CSVModelChoiceField(label=_('Device'), queryset=Device.objects.all(), to_field_name='name')
+    status = CSVChoiceField(label=_('Status'), choices=AdvisoryMatchStatusChoices)
+    decided_by = CSVModelChoiceField(
+        label=_('Decided by'), queryset=Contact.objects.all(), required=False, to_field_name='name',
+    )
+
+    class Meta:
+        model = AdvisoryMatch
+        fields = (
+            'advisory', 'device', 'status', 'firmware_version', 'evidence', 'remediation', 'decided_by',
+            'decided_on', 'description', 'owner', 'comments', 'tags',
+        )
+
+
+class AdvisoryMatchFilterForm(PrimaryModelFilterSetForm):
+    model = AdvisoryMatch
+    fieldsets = (
+        FieldSet('q', 'filter_id', 'tag'),
+        FieldSet('status', 'is_open', 'matched_on', 'is_decided', 'decided_by_id', name=_('Match')),
+        FieldSet('advisory_id', 'site_id', 'zone_id', 'manufacturer_id', 'device_id', name=_('Where')),
+    )
+    status = forms.MultipleChoiceField(label=_('Status'), choices=AdvisoryMatchStatusChoices, required=False)
+    is_open = forms.NullBooleanField(
+        label=_('Affected or needs review'), required=False, widget=forms.Select(choices=BOOLEAN_WITH_BLANK_CHOICES),
+    )
+    matched_on = forms.MultipleChoiceField(label=_('Matched on'), choices=AdvisoryMatchedOnChoices, required=False)
+    is_decided = forms.NullBooleanField(
+        label=_('Decided by a person'), required=False, widget=forms.Select(choices=BOOLEAN_WITH_BLANK_CHOICES),
+    )
+    decided_by_id = DynamicModelMultipleChoiceField(
+        queryset=Contact.objects.all(), required=False, label=_('Decided by'),
+    )
+    advisory_id = DynamicModelMultipleChoiceField(
+        queryset=Advisory.objects.all(), required=False, label=_('Advisory'),
+    )
+    site_id = DynamicModelMultipleChoiceField(queryset=Site.objects.all(), required=False, label=_('Site'))
+    zone_id = DynamicModelMultipleChoiceField(
+        queryset=Zone.objects.all(), required=False, label=_('Zone'), query_params={'site_id': '$site_id'},
+    )
+    manufacturer_id = DynamicModelMultipleChoiceField(
+        queryset=Manufacturer.objects.all(), required=False, label=_('Manufacturer'),
+    )
+    device_id = DynamicModelMultipleChoiceField(
+        queryset=Device.objects.all(), required=False, label=_('Device'), query_params={'site_id': '$site_id'},
+    )
+    tag = TagFilterField(model)

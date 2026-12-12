@@ -4,7 +4,7 @@ from django.db.models import Func, Q, TextField, Value
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from dcim.models import Device, Site
+from dcim.models import Device, Manufacturer, Module, Site
 from ipam.models import Prefix, Service
 from netbox.filtersets import PrimaryModelFilterSet
 from tenancy.filtersets import TenancyFilterSet
@@ -16,6 +16,8 @@ from vpn.models import Tunnel
 from . import exposure, sl, staleness
 from .choices import (
     AccessChoices,
+    AdvisoryMatchedOnChoices,
+    AdvisoryMatchStatusChoices,
     ConnectionChoices,
     FieldbusMediumChoices,
     FlowAllowedChoices,
@@ -33,6 +35,8 @@ from .choices import (
     ZoneTypeChoices,
 )
 from .models import (
+    Advisory,
+    AdvisoryMatch,
     Conduit,
     Fieldbus,
     Flow,
@@ -46,9 +50,9 @@ from .models import (
 )
 
 __all__ = (
-    'ConduitFilterSet', 'FieldbusFilterSet', 'FlowFilterSet', 'FlowHopFilterSet', 'IndustrialServiceFilterSet',
-    'RequirementStatusFilterSet', 'RiskAssessmentFilterSet', 'RiskScenarioFilterSet', 'SystemRequirementFilterSet',
-    'ZoneFilterSet',
+    'AdvisoryFilterSet', 'AdvisoryMatchFilterSet', 'ConduitFilterSet', 'FieldbusFilterSet', 'FlowFilterSet',
+    'FlowHopFilterSet', 'IndustrialServiceFilterSet', 'RequirementStatusFilterSet', 'RiskAssessmentFilterSet',
+    'RiskScenarioFilterSet', 'SystemRequirementFilterSet', 'ZoneFilterSet',
 )
 
 
@@ -781,4 +785,101 @@ class RiskScenarioFilterSet(PrimaryModelFilterSet):
         q = Q()
         for i, tolerable in enumerate(levels):
             q |= Q(assessment__tolerable_risk=tolerable, residual_risk__in=levels[i + 1:])
+        return queryset.filter(q) if value else queryset.exclude(q)
+
+
+@register_filterset
+class AdvisoryFilterSet(PrimaryModelFilterSet):
+    cve = django_filters.CharFilter(method='filter_cve', label=_('CVE'))
+    cvss_score__gte = django_filters.NumberFilter(field_name='cvss_score', lookup_expr='gte', label=_('CVSS at least'))
+    match_status = django_filters.MultipleChoiceFilter(
+        field_name='matches__status', choices=AdvisoryMatchStatusChoices, distinct=True,
+        label=_('Has a match with this status'),
+    )
+    device_id = django_filters.ModelMultipleChoiceFilter(
+        field_name='matches__device', queryset=Device.objects.all(), distinct=True, label=_('Matches device (ID)'),
+    )
+    zone_id = django_filters.ModelMultipleChoiceFilter(
+        field_name='matches__device__ot_zones', queryset=Zone.objects.all(), distinct=True,
+        label=_('Matches a device in zone (ID)'),
+    )
+
+    class Meta:
+        model = Advisory
+        fields = ('id', 'identifier', 'title', 'publisher', 'version', 'published', 'updated', 'cvss_score',
+                  'severity', 'description')
+
+    def search(self, queryset, name, value):
+        if not value.strip():
+            return queryset
+        return queryset.filter(
+            Q(identifier__icontains=value) |
+            Q(title__icontains=value) |
+            Q(publisher__icontains=value) |
+            Q(cves__contains=[value.strip().upper()]) |
+            Q(description__icontains=value)
+        )
+
+    def filter_cve(self, queryset, name, value):
+        return queryset.filter(cves__contains=[value.strip().upper()]) if value.strip() else queryset
+
+
+@register_filterset
+class AdvisoryMatchFilterSet(PrimaryModelFilterSet):
+    advisory_id = django_filters.ModelMultipleChoiceFilter(
+        queryset=Advisory.objects.all(), distinct=False, label=_('Advisory (ID)'),
+    )
+    device_id = django_filters.ModelMultipleChoiceFilter(
+        queryset=Device.objects.all(), distinct=False, label=_('Device (ID)'),
+    )
+    module_id = django_filters.ModelMultipleChoiceFilter(
+        queryset=Module.objects.all(), distinct=False, label=_('Module (ID)'),
+    )
+    site_id = django_filters.ModelMultipleChoiceFilter(
+        field_name='device__site', queryset=Site.objects.all(), distinct=False, label=_('Site (ID)'),
+    )
+    zone_id = django_filters.ModelMultipleChoiceFilter(
+        field_name='device__ot_zones', queryset=Zone.objects.all(), distinct=True, label=_('Zone (ID) of the device'),
+    )
+    manufacturer_id = django_filters.ModelMultipleChoiceFilter(
+        method='filter_manufacturer', queryset=Manufacturer.objects.all(), label=_('Manufacturer (ID)'),
+    )
+    status = django_filters.MultipleChoiceFilter(choices=AdvisoryMatchStatusChoices, distinct=False)
+    matched_on = django_filters.MultipleChoiceFilter(choices=AdvisoryMatchedOnChoices, distinct=False)
+    is_open = django_filters.BooleanFilter(method='filter_is_open', label=_('Affected or needs review'))
+    is_decided = django_filters.BooleanFilter(
+        field_name='decided_on', lookup_expr='isnull', exclude=True, label=_('Decided by a person'),
+    )
+    decided_by_id = django_filters.ModelMultipleChoiceFilter(
+        queryset=Contact.objects.all(), distinct=False, label=_('Decided by (ID)'),
+    )
+
+    class Meta:
+        model = AdvisoryMatch
+        fields = ('id', 'firmware_version', 'decided_on', 'description')
+
+    def search(self, queryset, name, value):
+        if not value.strip():
+            return queryset
+        return queryset.filter(
+            Q(advisory__identifier__icontains=value) |
+            Q(advisory__title__icontains=value) |
+            Q(device__name__icontains=value) |
+            Q(products__icontains=value) |
+            Q(evidence__icontains=value) |
+            Q(description__icontains=value)
+        )
+
+    def filter_manufacturer(self, queryset, name, value):
+        if not value:
+            return queryset
+        return queryset.filter(
+            Q(module__isnull=True, device__device_type__manufacturer__in=value) |
+            Q(module__module_type__manufacturer__in=value)
+        )
+
+    def filter_is_open(self, queryset, name, value):
+        if value is None:
+            return queryset
+        q = Q(status__in=AdvisoryMatchStatusChoices.OPEN)
         return queryset.filter(q) if value else queryset.exclude(q)

@@ -15,6 +15,8 @@ router.register('system-requirements', views.SystemRequirementViewSet)
 router.register('requirement-statuses', views.RequirementStatusViewSet)
 router.register('fieldbuses', views.FieldbusViewSet)
 router.register('industrial-services', views.IndustrialServiceViewSet)
+router.register('advisories', views.AdvisoryViewSet)
+router.register('advisory-matches', views.AdvisoryMatchViewSet)
 
 urlpatterns = router.urls + [
     path('access-map/', views.AccessMapAPIView.as_view(), name='accessmap'),

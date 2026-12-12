@@ -25,5 +25,7 @@
 12. [Working in a branch](branching.md): netbox-branching, `--branch` on the commands, a default branch for
     imports and a guard for main.
 13. [Development](development.md): running the tests, CI, releasing, translations.
+14. [Security advisories](advisories.md): CSAF advisories of Siemens, CISA, CERT@VDE vendors and others, matched
+    to devices and modules by manufacturer, part number and firmware version.
 
 Release notes: [CHANGELOG.md](../CHANGELOG.md).
