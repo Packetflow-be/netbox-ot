@@ -65,9 +65,10 @@ Paginate every list query, as for NetBox's own objects: `pagination: {limit: 50}
 |---|---|
 | `ot_demo [--large \| --capture] [--delete]` | Creates (or removes) the fictional demo plant; `--large` is a second plant of 35 zones and about 200 flows; `--capture` a site imported from a public capture (DFRWS 2023 elevator) |
 | `ot_import <dir> --site <slug> ...` | Imports Zeek logs or observation files ([Importer](importer.md)) |
+| `ot_import_aml <file.aml> --site <slug> ...` | Matches the devices of an engineering project (AutomationML) with NetBox and writes bulk-import files for the rest ([AutomationML](automationml.md)) |
 | `ot_check [--site <slug>] [--fail-on ...] [--json]` | Runs the consistency checks; exit status 1 on findings |
 | `ot_rules [--site <slug>] [--device <firewall>] [--format csv\|json]` | Exports firewall rules |
 | `ot_requirements [--csv FILE] [--dry-run]` | Loads the IEC 62443-3-3 requirement identifiers, and levels and wording from your copy ([System requirements](requirements.md)) |
 
-With netbox-branching installed, all five take `--branch NAME`, and `ot_demo` and `ot_import` also `--main`
-(see [Working in a branch](branching.md)). `ot_demo` takes `--user` for the change log.
+With netbox-branching installed, all six take `--branch NAME`, and `ot_demo`, `ot_import` and `ot_import_aml` also
+`--main` (see [Working in a branch](branching.md)). `ot_demo` and `ot_import_aml` take `--user` for the change log.

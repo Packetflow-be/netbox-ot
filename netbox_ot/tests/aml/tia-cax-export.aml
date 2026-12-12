@@ -1,0 +1,272 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Synthetic test fixture written for netbox-ot (Apache-2.0), not an export of a real project. It follows the
+     structure and attribute names TIA Portal V17 to V21 write on "Export CAx data" (CAEX 2.15, AR APC 1.4.0). -->
+<CAEXFile xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" FileName="tia-cax-export.aml" SchemaVersion="2.15" xsi:noNamespaceSchemaLocation="CAEX_ClassModel_V2.15.xsd">
+  <AdditionalInformation>
+    <WriterHeader>
+      <WriterName>Totally Integrated Automation Portal</WriterName>
+      <WriterID>00000000-0000-0000-0000-000000000000:V1.0</WriterID>
+      <WriterVendor>Siemens</WriterVendor>
+      <WriterVendorURL>www.siemens.com</WriterVendorURL>
+      <WriterVersion>2000</WriterVersion>
+      <WriterRelease>2000.0.0.0</WriterRelease>
+      <LastWritingDateTime>2026-12-01T08:00:00Z</LastWritingDateTime>
+    </WriterHeader>
+  </AdditionalInformation>
+  <AdditionalInformation AutomationMLVersion="2.0" />
+  <AdditionalInformation DocumentVersions="Recommendations">
+    <Document DocumentIdentifier="AR APC" Version="1.4.0" />
+  </AdditionalInformation>
+  <InstanceHierarchy Name="APC Sample Instance Hierarchy">
+    <InternalElement ID="a0000000-0000-0000-0000-000000000001" Name="Bottling line">
+      <InternalElement ID="a0000000-0000-0000-0000-000000000002" Name="PN/IE_1">
+        <Attribute Name="Type" AttributeDataType="xs:string"><Value>Ethernet</Value></Attribute>
+        <ExternalInterface ID="a0000000-0000-0000-0000-000000000003" Name="LogicalEndPoint_Subnet" RefBaseClassPath="CommunicationInterfaceClassLib/LogicalEndPoint" />
+        <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/Subnet" />
+      </InternalElement>
+      <InternalElement ID="a0000000-0000-0000-0000-000000000010" Name="S7-1500/ET200MP station_1">
+        <Attribute Name="TypeIdentifier" AttributeDataType="xs:string"><Value>System:Device.S71500</Value></Attribute>
+        <InternalElement ID="a0000000-0000-0000-0000-000000000011" Name="Rail_0">
+          <Attribute Name="TypeName" AttributeDataType="xs:string"><Value>Rack</Value></Attribute>
+          <Attribute Name="PositionNumber" AttributeDataType="xs:int"><Value>0</Value></Attribute>
+          <Attribute Name="BuiltIn" AttributeDataType="xs:boolean"><Value>false</Value></Attribute>
+          <Attribute Name="TypeIdentifier" AttributeDataType="xs:string"><Value>OrderNumber:6ES7 590-1***0-0AA0</Value></Attribute>
+          <InternalElement ID="a0000000-0000-0000-0000-000000000012" Name="PM 70W 120/230VAC_1">
+            <Attribute Name="TypeName" AttributeDataType="xs:string"><Value>PM 70W 120/230VAC</Value></Attribute>
+            <Attribute Name="PositionNumber" AttributeDataType="xs:int"><Value>0</Value></Attribute>
+            <Attribute Name="BuiltIn" AttributeDataType="xs:boolean"><Value>false</Value></Attribute>
+            <Attribute Name="TypeIdentifier" AttributeDataType="xs:string"><Value>OrderNumber:6EP1332-4BA00</Value></Attribute>
+            <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/DeviceItem" />
+          </InternalElement>
+          <InternalElement ID="a0000000-0000-0000-0000-000000000013" Name="Filler_PLC">
+            <Attribute Name="TypeName" AttributeDataType="xs:string"><Value>CPU 1516-3 PN/DP</Value></Attribute>
+            <Attribute Name="DeviceItemType" AttributeDataType="xs:string"><Value>CPU</Value></Attribute>
+            <Attribute Name="PositionNumber" AttributeDataType="xs:int"><Value>1</Value></Attribute>
+            <Attribute Name="BuiltIn" AttributeDataType="xs:boolean"><Value>false</Value></Attribute>
+            <Attribute Name="TypeIdentifier" AttributeDataType="xs:string"><Value>OrderNumber:6ES7 516-3AN02-0AB0</Value></Attribute>
+            <Attribute Name="InstallationDate" AttributeDataType="xs:dateTime"><Value>2026-12-01T07:00:00Z</Value></Attribute>
+            <Attribute Name="FirmwareVersion" AttributeDataType="xs:string"><Value>V3.0</Value></Attribute>
+            <Attribute Name="Comment" AttributeDataType="xs:string">
+              <Value>Filler cabinet</Value>
+              <Attribute Name="aml-lang=en-US" AttributeDataType="xs:string"><Value>Filler cabinet</Value></Attribute>
+            </Attribute>
+            <InternalElement ID="a0000000-0000-0000-0000-000000000014" Name="Default tag table">
+              <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/TagTable" />
+            </InternalElement>
+            <InternalElement ID="a0000000-0000-0000-0000-000000000015" Name="CPU display_1">
+              <Attribute Name="PositionNumber" AttributeDataType="xs:int"><Value>3</Value></Attribute>
+              <Attribute Name="BuiltIn" AttributeDataType="xs:boolean"><Value>true</Value></Attribute>
+              <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/DeviceItem" />
+            </InternalElement>
+            <InternalElement ID="a0000000-0000-0000-0000-000000000016" Name="PROFINET interface_1">
+              <Attribute Name="Label" AttributeDataType="xs:string"><Value>X1</Value></Attribute>
+              <Attribute Name="PositionNumber" AttributeDataType="xs:int"><Value>32768</Value></Attribute>
+              <Attribute Name="BuiltIn" AttributeDataType="xs:boolean"><Value>true</Value></Attribute>
+              <InternalElement ID="a0000000-0000-0000-0000-000000000017" Name="E1">
+                <Attribute Name="SubnetMask" AttributeDataType="xs:string"><Value>255.255.255.0</Value></Attribute>
+                <Attribute Name="IpProtocolSelection" AttributeDataType="xs:string"><Value>Project</Value></Attribute>
+                <Attribute Name="ProfinetDeviceName" AttributeDataType="xs:string"><Value>filler-plc</Value></Attribute>
+                <Attribute Name="Type" AttributeDataType="xs:string"><Value>Ethernet</Value></Attribute>
+                <Attribute Name="NetworkAddress" AttributeDataType="xs:string"><Value>192.168.0.1</Value></Attribute>
+                <ExternalInterface ID="a0000000-0000-0000-0000-000000000018" Name="LogicalEndPoint_Node" RefBaseClassPath="CommunicationInterfaceClassLib/LogicalEndPoint" />
+                <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/Node" />
+                <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationEthernetRoleClassLib/NodeEthernet" />
+              </InternalElement>
+              <InternalElement ID="a0000000-0000-0000-0000-000000000019" Name="Port_1">
+                <Attribute Name="Label" AttributeDataType="xs:string"><Value>P1R</Value></Attribute>
+                <Attribute Name="PositionNumber" AttributeDataType="xs:int"><Value>32769</Value></Attribute>
+                <Attribute Name="BuiltIn" AttributeDataType="xs:boolean"><Value>true</Value></Attribute>
+                <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/CommunicationPort" />
+              </InternalElement>
+              <InternalElement ID="a0000000-0000-0000-0000-00000000001a" Name="PROFINET IO-System">
+                <Attribute Name="Number" AttributeDataType="xs:int"><Value>100</Value></Attribute>
+                <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/IoSystem" />
+              </InternalElement>
+              <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/CommunicationInterface" />
+            </InternalElement>
+            <InternalElement ID="a0000000-0000-0000-0000-00000000001b" Name="PROFINET interface_2">
+              <Attribute Name="Label" AttributeDataType="xs:string"><Value>X2</Value></Attribute>
+              <Attribute Name="PositionNumber" AttributeDataType="xs:int"><Value>33024</Value></Attribute>
+              <Attribute Name="BuiltIn" AttributeDataType="xs:boolean"><Value>true</Value></Attribute>
+              <InternalElement ID="a0000000-0000-0000-0000-00000000001c" Name="E1">
+                <Attribute Name="SubnetMask" AttributeDataType="xs:string"><Value>255.255.255.0</Value></Attribute>
+                <Attribute Name="IpProtocolSelection" AttributeDataType="xs:string"><Value>Project</Value></Attribute>
+                <Attribute Name="Type" AttributeDataType="xs:string"><Value>Ethernet</Value></Attribute>
+                <Attribute Name="NetworkAddress" AttributeDataType="xs:string"><Value>10.20.30.1</Value></Attribute>
+                <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/Node" />
+                <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationEthernetRoleClassLib/NodeEthernet" />
+              </InternalElement>
+              <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/CommunicationInterface" />
+            </InternalElement>
+            <InternalElement ID="a0000000-0000-0000-0000-00000000001d" Name="DP interface_1">
+              <Attribute Name="Label" AttributeDataType="xs:string"><Value>X3</Value></Attribute>
+              <Attribute Name="PositionNumber" AttributeDataType="xs:int"><Value>33280</Value></Attribute>
+              <Attribute Name="BuiltIn" AttributeDataType="xs:boolean"><Value>true</Value></Attribute>
+              <InternalElement ID="a0000000-0000-0000-0000-00000000001e" Name="P1">
+                <Attribute Name="Type" AttributeDataType="xs:string"><Value>Profibus</Value></Attribute>
+                <Attribute Name="NetworkAddress" AttributeDataType="xs:string"><Value>2</Value></Attribute>
+                <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/Node" />
+              </InternalElement>
+              <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/CommunicationInterface" />
+            </InternalElement>
+            <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/DeviceItem" />
+          </InternalElement>
+          <InternalElement ID="a0000000-0000-0000-0000-00000000001f" Name="DI 32x24VDC HF_1">
+            <Attribute Name="TypeName" AttributeDataType="xs:string"><Value>DI 32x24VDC HF</Value></Attribute>
+            <Attribute Name="PositionNumber" AttributeDataType="xs:int"><Value>2</Value></Attribute>
+            <Attribute Name="BuiltIn" AttributeDataType="xs:boolean"><Value>false</Value></Attribute>
+            <Attribute Name="TypeIdentifier" AttributeDataType="xs:string"><Value>OrderNumber:6ES7 521-1BL00-0AB0</Value></Attribute>
+            <Attribute Name="FirmwareVersion" AttributeDataType="xs:string"><Value>V2.2</Value></Attribute>
+            <Attribute Name="Address">
+              <Attribute Name="1">
+                <Attribute Name="StartAddress" AttributeDataType="xs:int"><Value>0</Value></Attribute>
+                <Attribute Name="Length" AttributeDataType="xs:int"><Value>32</Value></Attribute>
+                <Attribute Name="IoType" AttributeDataType="xs:string"><Value>Input</Value></Attribute>
+              </Attribute>
+            </Attribute>
+            <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/DeviceItem" />
+          </InternalElement>
+          <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/DeviceItem" />
+        </InternalElement>
+        <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/Device" />
+      </InternalElement>
+      <InternalElement ID="a0000000-0000-0000-0000-000000000020" Name="Ungrouped devices">
+        <InternalElement ID="a0000000-0000-0000-0000-000000000021" Name="ET 200SP station_1">
+          <Attribute Name="TypeIdentifier" AttributeDataType="xs:string"><Value>System:Device.ET200SP</Value></Attribute>
+          <InternalElement ID="a0000000-0000-0000-0000-000000000022" Name="Rack_0">
+            <Attribute Name="TypeName" AttributeDataType="xs:string"><Value>Rack</Value></Attribute>
+            <Attribute Name="PositionNumber" AttributeDataType="xs:int"><Value>0</Value></Attribute>
+            <Attribute Name="BuiltIn" AttributeDataType="xs:boolean"><Value>false</Value></Attribute>
+            <Attribute Name="TypeIdentifier" AttributeDataType="xs:string"><Value>System:Rack.ET200SP</Value></Attribute>
+            <InternalElement ID="a0000000-0000-0000-0000-000000000023" Name="Capper_IO">
+              <Attribute Name="TypeName" AttributeDataType="xs:string"><Value>IM 155-6 PN HF</Value></Attribute>
+              <Attribute Name="DeviceItemType" AttributeDataType="xs:string"><Value>HeadModule</Value></Attribute>
+              <Attribute Name="PositionNumber" AttributeDataType="xs:int"><Value>0</Value></Attribute>
+              <Attribute Name="BuiltIn" AttributeDataType="xs:boolean"><Value>false</Value></Attribute>
+              <Attribute Name="TypeIdentifier" AttributeDataType="xs:string"><Value>OrderNumber:6ES7 155-6AU01-0CN0</Value></Attribute>
+              <Attribute Name="FirmwareVersion" AttributeDataType="xs:string"><Value>V4.2</Value></Attribute>
+              <InternalElement ID="a0000000-0000-0000-0000-000000000024" Name="BA 2xRJ45">
+                <Attribute Name="TypeName" AttributeDataType="xs:string"><Value>BA 2xRJ45</Value></Attribute>
+                <Attribute Name="PositionNumber" AttributeDataType="xs:int"><Value>127</Value></Attribute>
+                <Attribute Name="BuiltIn" AttributeDataType="xs:boolean"><Value>false</Value></Attribute>
+                <Attribute Name="TypeIdentifier" AttributeDataType="xs:string"><Value>OrderNumber:6ES7 193-6AR00-0AA0</Value></Attribute>
+                <Attribute Name="FirmwareVersion" AttributeDataType="xs:string"><Value>V0.0</Value></Attribute>
+                <InternalElement ID="a0000000-0000-0000-0000-000000000025" Name="PROFINET interface">
+                  <Attribute Name="Label" AttributeDataType="xs:string"><Value>X1</Value></Attribute>
+                  <Attribute Name="PositionNumber" AttributeDataType="xs:int"><Value>32768</Value></Attribute>
+                  <Attribute Name="BuiltIn" AttributeDataType="xs:boolean"><Value>true</Value></Attribute>
+                  <InternalElement ID="a0000000-0000-0000-0000-000000000026" Name="IE1">
+                    <Attribute Name="SubnetMask" AttributeDataType="xs:string"><Value>255.255.255.0</Value></Attribute>
+                    <Attribute Name="IpProtocolSelection" AttributeDataType="xs:string"><Value>Project</Value></Attribute>
+                    <Attribute Name="Type" AttributeDataType="xs:string"><Value>Ethernet</Value></Attribute>
+                    <Attribute Name="NetworkAddress" AttributeDataType="xs:string"><Value>192.168.0.20</Value></Attribute>
+                    <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/Node" />
+                    <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationEthernetRoleClassLib/NodeEthernet" />
+                  </InternalElement>
+                  <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/CommunicationInterface" />
+                </InternalElement>
+                <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/DeviceItem" />
+              </InternalElement>
+              <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/DeviceItem" />
+            </InternalElement>
+            <InternalElement ID="a0000000-0000-0000-0000-000000000027" Name="DI 8x24VDC ST_1">
+              <Attribute Name="TypeName" AttributeDataType="xs:string"><Value>DI 8x24VDC ST</Value></Attribute>
+              <Attribute Name="PositionNumber" AttributeDataType="xs:int"><Value>1</Value></Attribute>
+              <Attribute Name="BuiltIn" AttributeDataType="xs:boolean"><Value>false</Value></Attribute>
+              <Attribute Name="TypeIdentifier" AttributeDataType="xs:string"><Value>OrderNumber:6ES7 131-6BF01-0BA0</Value></Attribute>
+              <Attribute Name="FirmwareVersion" AttributeDataType="xs:string"><Value>V0.0</Value></Attribute>
+              <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/DeviceItem" />
+            </InternalElement>
+            <InternalElement ID="a0000000-0000-0000-0000-000000000028" Name="AQ 4xU/I ST_1">
+              <Attribute Name="TypeName" AttributeDataType="xs:string"><Value>AQ 4xU/I ST</Value></Attribute>
+              <Attribute Name="PositionNumber" AttributeDataType="xs:int"><Value>2</Value></Attribute>
+              <Attribute Name="BuiltIn" AttributeDataType="xs:boolean"><Value>false</Value></Attribute>
+              <Attribute Name="TypeIdentifier" AttributeDataType="xs:string"><Value>OrderNumber:6ES7 135-6HD00-0BA1</Value></Attribute>
+              <Attribute Name="FirmwareVersion" AttributeDataType="xs:string"><Value>V1.1</Value></Attribute>
+              <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/DeviceItem" />
+            </InternalElement>
+            <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/DeviceItem" />
+          </InternalElement>
+          <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/Device" />
+        </InternalElement>
+        <InternalElement ID="a0000000-0000-0000-0000-000000000030" Name="GSD device_1">
+          <Attribute Name="TypeIdentifier" AttributeDataType="xs:string"><Value>GSD:GSDML-V2.43-ACME-SCANNER-20260101.XML/D</Value></Attribute>
+          <InternalElement ID="a0000000-0000-0000-0000-000000000031" Name="Rack">
+            <Attribute Name="TypeName" AttributeDataType="xs:string"><Value>Rack</Value></Attribute>
+            <Attribute Name="PositionNumber" AttributeDataType="xs:int"><Value>0</Value></Attribute>
+            <Attribute Name="BuiltIn" AttributeDataType="xs:boolean"><Value>false</Value></Attribute>
+            <Attribute Name="TypeIdentifier" AttributeDataType="xs:string"><Value>GSD:GSDML-V2.43-ACME-SCANNER-20260101.XML/R/DAP</Value></Attribute>
+            <InternalElement ID="a0000000-0000-0000-0000-000000000032" Name="Label_Scanner">
+              <Attribute Name="TypeName" AttributeDataType="xs:string"><Value>Acme Scanner 100</Value></Attribute>
+              <Attribute Name="DeviceItemType" AttributeDataType="xs:string"><Value>HeadModule</Value></Attribute>
+              <Attribute Name="PositionNumber" AttributeDataType="xs:int"><Value>0</Value></Attribute>
+              <Attribute Name="BuiltIn" AttributeDataType="xs:boolean"><Value>false</Value></Attribute>
+              <Attribute Name="TypeIdentifier" AttributeDataType="xs:string"><Value>GSD:GSDML-V2.43-ACME-SCANNER-20260101.XML/DAP/DAP</Value></Attribute>
+              <InternalElement ID="a0000000-0000-0000-0000-000000000033" Name="PN-IO">
+                <Attribute Name="Label" AttributeDataType="xs:string"><Value>X1</Value></Attribute>
+                <Attribute Name="PositionNumber" AttributeDataType="xs:int"><Value>32768</Value></Attribute>
+                <Attribute Name="BuiltIn" AttributeDataType="xs:boolean"><Value>true</Value></Attribute>
+                <InternalElement ID="a0000000-0000-0000-0000-000000000034" Name="IE1">
+                  <Attribute Name="SubnetMask" AttributeDataType="xs:string"><Value>255.255.255.0</Value></Attribute>
+                  <Attribute Name="IpProtocolSelection" AttributeDataType="xs:string"><Value>Project</Value></Attribute>
+                  <Attribute Name="ProfinetDeviceName" AttributeDataType="xs:string"><Value>label-scanner</Value></Attribute>
+                  <Attribute Name="Type" AttributeDataType="xs:string"><Value>Ethernet</Value></Attribute>
+                  <Attribute Name="NetworkAddress" AttributeDataType="xs:string"><Value>192.168.0.30</Value></Attribute>
+                  <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/Node" />
+                  <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationEthernetRoleClassLib/NodeEthernet" />
+                </InternalElement>
+                <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/CommunicationInterface" />
+              </InternalElement>
+              <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/DeviceItem" />
+            </InternalElement>
+            <InternalElement ID="a0000000-0000-0000-0000-000000000035" Name="[M10] Activation_1">
+              <Attribute Name="TypeName" AttributeDataType="xs:string"><Value>[M10] Activation</Value></Attribute>
+              <Attribute Name="PositionNumber" AttributeDataType="xs:int"><Value>1</Value></Attribute>
+              <Attribute Name="BuiltIn" AttributeDataType="xs:boolean"><Value>false</Value></Attribute>
+              <Attribute Name="TypeIdentifier" AttributeDataType="xs:string"><Value>GSD:GSDML-V2.43-ACME-SCANNER-20260101.XML/M/ID_MOD_Activation</Value></Attribute>
+              <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/DeviceItem" />
+            </InternalElement>
+            <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/DeviceItem" />
+          </InternalElement>
+          <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/Device" />
+        </InternalElement>
+        <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/DeviceUserFolder" />
+      </InternalElement>
+      <InternalElement ID="a0000000-0000-0000-0000-000000000040" Name="Operator_PC">
+        <Attribute Name="TypeIdentifier" AttributeDataType="xs:string"><Value>System:Device.PC</Value></Attribute>
+        <InternalElement ID="a0000000-0000-0000-0000-000000000041" Name="PC station">
+          <Attribute Name="TypeName" AttributeDataType="xs:string"><Value>Rail</Value></Attribute>
+          <Attribute Name="PositionNumber" AttributeDataType="xs:int"><Value>0</Value></Attribute>
+          <Attribute Name="BuiltIn" AttributeDataType="xs:boolean"><Value>false</Value></Attribute>
+          <Attribute Name="TypeIdentifier" AttributeDataType="xs:string"><Value>System:Rack.PC</Value></Attribute>
+          <InternalElement ID="a0000000-0000-0000-0000-000000000042" Name="IE general_1">
+            <Attribute Name="TypeName" AttributeDataType="xs:string"><Value>IE General</Value></Attribute>
+            <Attribute Name="PositionNumber" AttributeDataType="xs:int"><Value>2</Value></Attribute>
+            <Attribute Name="BuiltIn" AttributeDataType="xs:boolean"><Value>false</Value></Attribute>
+            <Attribute Name="TypeIdentifier" AttributeDataType="xs:string"><Value>OrderNumber:IE_CP</Value></Attribute>
+            <Attribute Name="FirmwareVersion" AttributeDataType="xs:string"><Value>SW V8.2 ...</Value></Attribute>
+            <InternalElement ID="a0000000-0000-0000-0000-000000000043" Name="PROFINET interface">
+              <Attribute Name="Label" AttributeDataType="xs:string"><Value>0</Value></Attribute>
+              <Attribute Name="PositionNumber" AttributeDataType="xs:int"><Value>1</Value></Attribute>
+              <Attribute Name="InterfaceAssignmentType" AttributeDataType="xs:string"><Value>1</Value></Attribute>
+              <InternalElement ID="a0000000-0000-0000-0000-000000000044" Name="IE1">
+                <Attribute Name="SubnetMask" AttributeDataType="xs:string"><Value>255.255.255.0</Value></Attribute>
+                <Attribute Name="IpProtocolSelection" AttributeDataType="xs:string"><Value>Project</Value></Attribute>
+                <Attribute Name="Type" AttributeDataType="xs:string"><Value>Ethernet</Value></Attribute>
+                <Attribute Name="NetworkAddress" AttributeDataType="xs:string"><Value>192.168.0.50</Value></Attribute>
+                <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/Node" />
+                <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationEthernetRoleClassLib/NodeEthernet" />
+              </InternalElement>
+              <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/CommunicationInterface" />
+            </InternalElement>
+            <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/DeviceItem" />
+          </InternalElement>
+          <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/DeviceItem" />
+        </InternalElement>
+        <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/Device" />
+      </InternalElement>
+      <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/AutomationProject" />
+      <InternalLink Name="Link To Subnet_1" RefPartnerSideA="a0000000-0000-0000-0000-000000000017:LogicalEndPoint_Node" RefPartnerSideB="a0000000-0000-0000-0000-000000000002:LogicalEndPoint_Subnet" />
+    </InternalElement>
+  </InstanceHierarchy>
+</CAEXFile>

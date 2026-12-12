@@ -25,8 +25,8 @@ any image or requirements file you hand to others. See also [Companion plugins](
 ## Commands
 
 A `manage.py` command runs outside a web request, so it works on main unless told otherwise. `--branch NAME` on
-`ot_import`, `ot_demo`, `ot_check` and `ot_rules` runs the whole command in that branch; the branch must exist
-and be ready. The command says on stderr where it worked.
+`ot_import`, `ot_import_aml`, `ot_demo`, `ot_check` and `ot_rules` runs the whole command in that branch; the
+branch must exist and be ready. The command says on stderr where it worked.
 
 ```bash
 sudo /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py ot_import ./observations --site plant-a --branch trial
@@ -37,9 +37,9 @@ sudo /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py ot_import ./observ
 *OT > Settings* is shown only with netbox-branching installed and needs the `netbox_ot.change_pluginsettings`
 permission (superusers have it).
 
-- *Use a branch for imports* with a *default branch*: `ot_import` and `ot_demo` without `--branch` then run in
-  that branch, and say so. `--main` forces main.
-- *Refuse imports into main*: those two commands will not write to main at all, `--main` included, so test data
+- *Use a branch for imports* with a *default branch*: `ot_import`, `ot_import_aml` and `ot_demo` without
+  `--branch` then run in that branch, and say so. `--main` forces main.
+- *Refuse imports into main*: those three commands will not write to main at all, `--main` included, so test data
   cannot land in the real inventory by accident. A `--dry-run` import still runs.
 
 `ot_check` and `ot_rules` only read; they ignore the default branch, so a nightly check keeps watching main. The

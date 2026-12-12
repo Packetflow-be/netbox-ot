@@ -118,6 +118,9 @@ Re-running adds members, ports and access classes, widens first/last seen and re
 touches a flow's verdict, conduit or hops, a level someone set, or a zone's type (it says when the input's type
 differs). Members only leave a zone with `--move`.
 
+An engineering project knows these devices by name, article number and firmware: `ot_import_aml` reads them from
+TIA Portal's AutomationML export and writes the same kind of files ([automationml.md](automationml.md)).
+
 ## Other sources
 
 The importer is split in two: `build_plan()` turns observations into an `ImportPlan` (zones with member IPs,
