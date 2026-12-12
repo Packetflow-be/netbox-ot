@@ -2,6 +2,8 @@ import strawberry
 import strawberry_django
 
 from .types import (
+    AdvisoryMatchType,
+    AdvisoryType,
     ConduitType,
     FieldbusType,
     FlowHopType,
@@ -46,6 +48,12 @@ class IEC62443Query:
 
     ot_industrial_service: IndustrialServiceType = strawberry_django.field()
     ot_industrial_service_list: list[IndustrialServiceType] = strawberry_django.field()
+
+    ot_advisory: AdvisoryType = strawberry_django.field()
+    ot_advisory_list: list[AdvisoryType] = strawberry_django.field()
+
+    ot_advisory_match: AdvisoryMatchType = strawberry_django.field()
+    ot_advisory_match_list: list[AdvisoryMatchType] = strawberry_django.field()
 
 
 schema = [IEC62443Query]

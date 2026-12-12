@@ -1,0 +1,220 @@
+{
+  "document": {
+    "category": "csaf_security_advisory",
+    "csaf_version": "2.0",
+    "distribution": {
+      "tlp": {
+        "label": "WHITE",
+        "url": "https://www.first.org/tlp/"
+      }
+    },
+    "notes": [
+      {
+        "category": "legal_disclaimer",
+        "title": "Test fixture",
+        "text": "Excerpt of VDE-2026-179 for the netbox-ot tests: products trimmed, prose removed."
+      }
+    ],
+    "publisher": {
+      "category": "vendor",
+      "contact_details": "psirt@wago.com",
+      "name": "WAGO GmbH & Co. KG",
+      "namespace": "https://www.wago.com/psirt"
+    },
+    "references": [
+      {
+        "category": "self",
+        "summary": "WAGO PSIRT",
+        "url": "https://www.wago.com/de/produkte/automatisierungstechnik/psirt"
+      },
+      {
+        "category": "self",
+        "summary": "VDE-2026-179: WAGO: Multiple Devices Affected by Linux TCP Flaw - HTML",
+        "url": "https://certvde.com/en/advisories/VDE-2026-179"
+      },
+      {
+        "category": "self",
+        "summary": "VDE-2026-179: WAGO: Multiple Devices Affected by Linux TCP Flaw - CSAF",
+        "url": "https://wago.csaf-tp.certvde.com/.well-known/csaf/white/2026/vde-2026-179.json"
+      }
+    ],
+    "title": "WAGO: Multiple Devices Affected by Linux TCP Flaw",
+    "tracking": {
+      "id": "VDE-2026-179",
+      "status": "final",
+      "version": "1.0.0",
+      "initial_release_date": "2026-12-08T10:00:00.000Z",
+      "current_release_date": "2026-12-08T10:00:00.000Z",
+      "generator": {
+        "date": "2026-12-03T11:32:46.654Z",
+        "engine": {
+          "name": "Secvisogram",
+          "version": "2.6.16"
+        }
+      },
+      "revision_history": [
+        {
+          "date": "2026-12-08T10:00:00.000Z",
+          "number": "1.0.0",
+          "summary": "Initial revision"
+        }
+      ]
+    },
+    "aggregate_severity": {
+      "namespace": "https://www.first.org/cvss/v3.1/specification-document#Qualitative-Severity-Rating-Scale",
+      "text": "Critical"
+    }
+  },
+  "product_tree": {
+    "branches": [
+      {
+        "branches": [
+          {
+            "branches": [
+              {
+                "category": "product_name",
+                "name": "PFC200 G2",
+                "product": {
+                  "name": "PFC200 G2",
+                  "product_id": "CSAFPID-11003",
+                  "product_identification_helper": {
+                    "model_numbers": [
+                      "0750-821?-????-????"
+                    ]
+                  }
+                }
+              }
+            ],
+            "category": "product_family",
+            "name": "Hardware"
+          },
+          {
+            "branches": [
+              {
+                "branches": [
+                  {
+                    "category": "product_version_range",
+                    "name": "vers:semver/>=1.0.0|<4.10.4",
+                    "product": {
+                      "name": "wago_os_linux <4.10.4 (FW32)",
+                      "product_id": "CSAFPID-21001",
+                      "product_identification_helper": {
+                        "cpe": "cpe:2.3:o:wago:wago_os_linux:*:*:*:*:*:*:*:*"
+                      }
+                    }
+                  },
+                  {
+                    "category": "product_version",
+                    "name": "4.10.4",
+                    "product": {
+                      "name": "wago_os_linux 4.10.4 (FW32)",
+                      "product_id": "CSAFPID-22001",
+                      "product_identification_helper": {
+                        "cpe": "cpe:2.3:o:wago:wago_os_linux:4.10.4:*:*:*:*:*:*:*"
+                      }
+                    }
+                  }
+                ],
+                "category": "product_family",
+                "name": "wago_os_linux"
+              }
+            ],
+            "category": "product_family",
+            "name": "Firmware"
+          }
+        ],
+        "category": "vendor",
+        "name": "WAGO"
+      }
+    ],
+    "relationships": [
+      {
+        "category": "installed_on",
+        "full_product_name": {
+          "name": "wago_os_linux <4.10.4 (FW32) installed on PFC200 G2",
+          "product_id": "CSAFPID-31003",
+          "product_identification_helper": {
+            "cpe": "cpe:2.3:o:wago:wago_os_linux:*:*:*:*:*:*:*:*",
+            "model_numbers": [
+              "0750-821?-????-????"
+            ]
+          }
+        },
+        "product_reference": "CSAFPID-21001",
+        "relates_to_product_reference": "CSAFPID-11003"
+      },
+      {
+        "category": "installed_on",
+        "full_product_name": {
+          "name": "wago_os_linux 4.10.4 (FW32) installed on PFC200 G2",
+          "product_id": "CSAFPID-32003",
+          "product_identification_helper": {
+            "cpe": "cpe:2.3:o:wago:wago_os_linux:4.10.4:*:*:*:*:*:*:*",
+            "model_numbers": [
+              "0750-821?-????-????"
+            ]
+          }
+        },
+        "product_reference": "CSAFPID-22001",
+        "relates_to_product_reference": "CSAFPID-11003"
+      }
+    ]
+  },
+  "vulnerabilities": [
+    {
+      "cve": "CVE-2026-98432",
+      "cwe": {
+        "id": "CWE-416",
+        "name": "Use After Free"
+      },
+      "title": "ipv4: free inet_opt and ireq_opt after an RCU grace period",
+      "product_status": {
+        "fixed": [
+          "CSAFPID-32003"
+        ],
+        "known_affected": [
+          "CSAFPID-31003"
+        ]
+      },
+      "scores": [
+        {
+          "cvss_v3": {
+            "attackComplexity": "LOW",
+            "attackVector": "NETWORK",
+            "availabilityImpact": "HIGH",
+            "baseScore": 9.8,
+            "baseSeverity": "CRITICAL",
+            "confidentialityImpact": "HIGH",
+            "environmentalScore": 9.8,
+            "environmentalSeverity": "CRITICAL",
+            "integrityImpact": "HIGH",
+            "privilegesRequired": "NONE",
+            "scope": "UNCHANGED",
+            "temporalScore": 9.8,
+            "temporalSeverity": "CRITICAL",
+            "userInteraction": "NONE",
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+            "version": "3.1"
+          },
+          "products": [
+            "CSAFPID-31003"
+          ]
+        }
+      ],
+      "remediations": [
+        {
+          "category": "vendor_fix",
+          "details": "(vendor_fix text of the advisory)",
+          "product_ids": [
+            "CSAFPID-11003",
+            "CSAFPID-21001",
+            "CSAFPID-22001",
+            "CSAFPID-31003",
+            "CSAFPID-32003"
+          ],
+          "url": "https://downloadcenter.wago.com/wago/software"
+        }
+      ]
+    }
+  ]
+}

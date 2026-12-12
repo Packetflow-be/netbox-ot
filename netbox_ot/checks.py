@@ -17,8 +17,15 @@ from django.db.models import F, Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from . import exposure, lifecycle, sl, staleness
-from .choices import AccessChoices, ConnectionChoices, FlowAllowedChoices, RiskAssessmentStatusChoices, ZoneTypeChoices
+from . import advisories, exposure, lifecycle, sl, staleness
+from .choices import (
+    AccessChoices,
+    AdvisoryMatchStatusChoices,
+    ConnectionChoices,
+    FlowAllowedChoices,
+    RiskAssessmentStatusChoices,
+    ZoneTypeChoices,
+)
 from .customfields import get_purdue_level, get_sl_capability
 from .models import (
     Conduit,
@@ -107,6 +114,13 @@ class Scope:
             self._end_of_support = lifecycle.end_of_support(
                 {d.pk: d for z in self.zones for d in z.devices.all()}.values())
         return self._end_of_support
+
+    def open_advisories(self):
+        """{device pk: [AdvisoryMatch]} of the affected and needs-review advisory matches of the zones' devices."""
+        if not hasattr(self, '_open_advisories'):
+            self._open_advisories = advisories.open_matches(
+                [d.pk for z in self.zones for d in z.devices.all()], self.visible)
+        return self._open_advisories
 
     def members(self, zone):
         return list(zone.devices.all()) + list(zone.virtual_machines.all())
@@ -292,6 +306,41 @@ def end_of_support_ahead(scope):
             yield device, _('{device} in zone {zone} (SL-T {slt}): {source} reaches end of {kind} on {date}').format(
                 device=device, zone=zone, slt=sl.display(zone.sl_target), source=end.source, kind=end.kind,
                 date=end.date.isoformat())
+
+
+def _secure_zone_matches(scope, status):
+    """(zone, device, [AdvisoryMatch]) for devices with matches of `status` in zones with an SL-T of 2 or more."""
+    matches = scope.open_advisories()
+    if not matches:
+        return
+    for zone in scope.zones:
+        if not zone.sl_target or max(zone.sl_target) < 2:
+            continue
+        for device in zone.devices.all():
+            found = [m for m in matches.get(device.pk, []) if m.status == status]
+            if found:
+                yield zone, device, found
+
+
+def _advisory_list(found, shown=5):
+    names = [f'{m.advisory}' + (f' ({m.module})' if m.module_id else '') for m in found[:shown]]
+    if len(found) > shown:
+        names.append(f'... ({len(found)} in all)')
+    return ', '.join(names)
+
+
+@check('advisory-affected', _('Device affected by a security advisory in a zone with SL-T 2 or more'), WARNING)
+def advisory_affected(scope):
+    for zone, device, found in _secure_zone_matches(scope, AdvisoryMatchStatusChoices.AFFECTED):
+        yield device, _('{device} in zone {zone} (SL-T {slt}) is affected by {advisories}').format(
+            device=device, zone=zone, slt=sl.display(zone.sl_target), advisories=_advisory_list(found))
+
+
+@check('advisory-needs-review', _('Security advisory to review for a device in a zone with SL-T 2 or more'), INFO)
+def advisory_needs_review(scope):
+    for zone, device, found in _secure_zone_matches(scope, AdvisoryMatchStatusChoices.NEEDS_REVIEW):
+        yield device, _('{device} in zone {zone} (SL-T {slt}): review {advisories}').format(
+            device=device, zone=zone, slt=sl.display(zone.sl_target), advisories=_advisory_list(found))
 
 
 #

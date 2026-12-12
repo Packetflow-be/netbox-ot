@@ -58,6 +58,16 @@ groups = (
             permissions=['netbox_ot.view_systemrequirement'], buttons=_buttons('systemrequirement'),
         ),
     )),
+    (_('Security advisories'), (
+        PluginMenuItem(
+            link='plugins:netbox_ot:advisorymatch_list', link_text=_('Advisory matches'),
+            permissions=['netbox_ot.view_advisorymatch'], buttons=_buttons('advisorymatch'),
+        ),
+        PluginMenuItem(
+            link='plugins:netbox_ot:advisory_list', link_text=_('Advisories'),
+            permissions=['netbox_ot.view_advisory'], buttons=_buttons('advisory'),
+        ),
+    )),
     (_('Industrial systems'), (
         PluginMenuItem(
             link='plugins:netbox_ot:industrialservice_list', link_text=_('Industrial services'),

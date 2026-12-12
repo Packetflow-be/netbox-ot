@@ -6,6 +6,8 @@ from netbox.graphql.types import PrimaryObjectType, register_type
 
 from .. import models
 from .filters import (
+    AdvisoryFilter,
+    AdvisoryMatchFilter,
     ConduitFilter,
     FieldbusFilter,
     FlowFilter,
@@ -19,15 +21,16 @@ from .filters import (
 )
 
 if TYPE_CHECKING:
-    from dcim.graphql.types import DeviceType, SiteType
+    from dcim.graphql.types import DeviceType, ModuleType, SiteType
     from ipam.graphql.types import PrefixType, ServiceType
     from tenancy.graphql.types import ContactType, TenantType
     from virtualization.graphql.types import VirtualMachineType
     from vpn.graphql.types import TunnelType
 
 __all__ = (
-    'ConduitType', 'FieldbusType', 'FlowHopType', 'FlowType', 'IndustrialServiceType', 'RequirementStatusType',
-    'RiskAssessmentType', 'RiskScenarioType', 'SystemRequirementType', 'ZoneType',
+    'AdvisoryMatchType', 'AdvisoryType', 'ConduitType', 'FieldbusType', 'FlowHopType', 'FlowType',
+    'IndustrialServiceType', 'RequirementStatusType', 'RiskAssessmentType', 'RiskScenarioType', 'SystemRequirementType',
+    'ZoneType',
 )
 
 
@@ -147,3 +150,16 @@ class RequirementStatusType(PrimaryObjectType):
     requirement: Annotated['SystemRequirementType', strawberry.lazy('netbox_ot.graphql.types')]
     risk_assessment: Annotated['RiskAssessmentType', strawberry.lazy('netbox_ot.graphql.types')] | None
     assessed_by: Annotated['ContactType', strawberry.lazy('tenancy.graphql.types')] | None
+
+
+@register_type(models.Advisory, fields='__all__', filters=AdvisoryFilter, pagination=True)
+class AdvisoryType(PrimaryObjectType):
+    matches: list[Annotated['AdvisoryMatchType', strawberry.lazy('netbox_ot.graphql.types')]]
+
+
+@register_type(models.AdvisoryMatch, fields='__all__', filters=AdvisoryMatchFilter, pagination=True)
+class AdvisoryMatchType(PrimaryObjectType):
+    advisory: Annotated['AdvisoryType', strawberry.lazy('netbox_ot.graphql.types')]
+    device: Annotated['DeviceType', strawberry.lazy('dcim.graphql.types')]
+    module: Annotated['ModuleType', strawberry.lazy('dcim.graphql.types')] | None
+    decided_by: Annotated['ContactType', strawberry.lazy('tenancy.graphql.types')] | None

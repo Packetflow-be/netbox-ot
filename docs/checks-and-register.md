@@ -33,7 +33,9 @@ Then:
 - what an audit will ask for and is missing: no SL-T, no accountable person, no approved risk assessment
   (not for external zones: a supplier, an MSP or the internet is outside the system under consideration);
 - with [netbox-lifecycle](companions.md#end-of-support): devices past, or within a year of, their end of
-  support in zones with SL-T 2 or more.
+  support in zones with SL-T 2 or more;
+- with [security advisories](advisories.md) imported: devices affected by an advisory (`advisory-affected`,
+  warning) and devices with an advisory to review (`advisory-needs-review`, info) in zones with SL-T 2 or more.
 
 Each finding has a check id, a severity (error, warning, info), a message and the object it is about.
 
@@ -80,5 +82,8 @@ table or as JSON.
 With [system requirements](requirements.md) recorded, the register also lists, per zone and conduit, the
 requirements that apply at its SL-T (missing statuses highlighted) and any other requirement with a status, with
 its own CSV.
+
+With [security advisories](advisories.md) imported, the zone table has a column `advisories`: per device of the
+zone, the advisories still affected or to review (on the device or one of its modules).
 
 `GET /api/plugins/ot/register/?site_id=<id>` returns the same register as JSON. Needs `view_zone`.

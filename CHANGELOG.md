@@ -3,6 +3,25 @@
 Each release opens with what kind of release it is. Breaking changes are listed under **Breaking Changes**.
 Numbers link to the issue or pull request on GitHub; entries without a number predate the public repository.
 
+## Unreleased
+
+### Features
+
+- **Security advisories (CSAF)** ([#17](https://github.com/Packetflow-be/netbox-ot/issues/17)): `manage.py
+  ot_advisories --source <file|directory|URL>` reads CSAF 2.0 (and 2.1) advisories from files, a publisher's
+  `provider-metadata.json` (ROLIE feeds or directories, TLP:CLEAR/WHITE only) or a feed: Siemens ProductCERT,
+  CISA's ICS advisories, the CERT@VDE providers of Phoenix Contact, WAGO and others, ABB. It keeps the advisories
+  that name a device or module in NetBox and matches them by manufacturer, part number (the advisory's
+  `model_numbers` / `skus`, wildcards included) and firmware version (`ot_firmware_version` on the device or
+  module, against `vers:` ranges, single versions and the usual ranges in words). A match is *affected*, *fixed*,
+  *not affected* or *needs review*: a match on the model name alone, an unknown firmware version or a range that
+  cannot be compared is never *affected*. A person's decision (decided by / on, as on flows) is kept by later
+  imports; `--rematch` matches the stored advisories again after assets changed; `--dry-run` saves nothing.
+  New models *Advisory* and *Advisory match* (migration `0008_advisories`) with list, detail, import and bulk views,
+  REST API (`advisories/`, `advisory-matches/`) and GraphQL; a panel on devices and modules, open advisories on
+  zones and in the zone register, and the checks `advisory-affected` (warning) and `advisory-needs-review` (info)
+  for zones with SL-T 2 or more. See [Security advisories](docs/advisories.md).
+
 ## 0.8.0 (2026-11-20)
 
 Minor release with one breaking change, enhancements, fixes and new features: the importer fails closed on

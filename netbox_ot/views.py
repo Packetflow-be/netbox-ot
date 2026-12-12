@@ -1,6 +1,6 @@
 from django.contrib import messages
 from django.db.models import Count, Q
-from django.http import Http404, HttpResponse, HttpResponseForbidden
+from django.http import Http404, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -15,15 +15,23 @@ from netbox.views import generic
 from tenancy.models import Tenant
 from utilities.views import ContentTypePermissionRequiredMixin, ViewTab, register_model_view
 
-from . import exposure, filtersets, forms, risk, risk_scope, sl, tables
+from . import csaf, exposure, filtersets, forms, risk, risk_scope, sl, tables
 from .accessmap import access_map_diagram, access_map_flows, accessmap_labels, attention
 from .branching import branch_names, branching_installed
 from .checks import CHECKS, run_checks, summary
-from .choices import ConnectionChoices, PurdueLevelChoices, RiskAssessmentKindChoices, RiskAssessmentStatusChoices
+from .choices import (
+    AdvisoryMatchStatusChoices,
+    ConnectionChoices,
+    PurdueLevelChoices,
+    RiskAssessmentKindChoices,
+    RiskAssessmentStatusChoices,
+)
 from .customfields import get_sl_capability
 from .machine import RULE_LABELS, Scope, build_machine, machine_csv
 from .machinediagram import machine_diagram
 from .models import (
+    Advisory,
+    AdvisoryMatch,
     Conduit,
     Fieldbus,
     Flow,
@@ -331,6 +339,11 @@ class ZoneView(generic.ObjectView):
         bottom_panels=[
             _risk_assessments_panel('zone'),
             _requirement_statuses_panel('zone'),
+            panels.ObjectsTablePanel(
+                'netbox_ot.advisorymatch',
+                filters={'zone_id': lambda ctx: ctx['object'].pk, 'is_open': 'true'},
+                title=_('Open security advisories'),
+            ),
             panels.ObjectsTablePanel(
                 'netbox_ot.zone',
                 filters={'parent_id': lambda ctx: ctx['object'].pk},
@@ -991,6 +1004,205 @@ class RequirementStatusBulkDeleteView(generic.BulkDeleteView):
     queryset = RequirementStatus.objects.all()
     filterset = filtersets.RequirementStatusFilterSet
     table = tables.RequirementStatusTable
+
+
+#
+# Security advisories (CSAF) and their matches
+#
+
+PRODUCTS_SHOWN = 200
+
+
+class AdvisoryPanel(panels.ObjectAttributesPanel):
+    identifier = attrs.TextAttr('identifier')
+    title = attrs.TextAttr('title')
+    publisher = attrs.TextAttr('publisher')
+    version = attrs.TextAttr('version', label=_('Revision'))
+    published = attrs.DateTimeAttr('published', spec='date', label=_('Published'))
+    updated = attrs.DateTimeAttr('updated', spec='date', label=_('Updated'))
+    cvss_score = attrs.TextAttr('cvss_score', label=_('CVSS'))
+    severity = attrs.TextAttr('severity')
+    cves = attrs.TextAttr('cves_display', label=_('CVEs'))
+    link = attrs.TemplatedAttr('link', label=_('Link'), template_name='netbox_ot/inc/link_attr.html')
+    source = attrs.TextAttr('source')
+    description = attrs.TextAttr('description')
+
+
+class AdvisoryProductsPanel(panels.Panel):
+    """The products the advisory names, with what it says about them: what the matcher read."""
+    template_name = 'netbox_ot/inc/advisory_products_panel.html'
+    title = _('Products in the advisory')
+
+    def get_context(self, context):
+        obj = context['object']
+        try:
+            products = [p for p in csaf.parse(obj.document).products.values() if p.statuses]
+        except csaf.NotCSAF:
+            products = []
+        return {
+            **super().get_context(context),
+            'products': products[:PRODUCTS_SHOWN],
+            'more': max(len(products) - PRODUCTS_SHOWN, 0),
+            'has_document': bool(obj.document),
+        }
+
+
+@register_model_view(Advisory, 'list', path='', detail=False)
+class AdvisoryListView(generic.ObjectListView):
+    queryset = Advisory.objects.defer('document').annotate(
+        match_count=Count('matches', distinct=True),
+        affected_count=Count('matches', filter=Q(matches__status=AdvisoryMatchStatusChoices.AFFECTED), distinct=True),
+        review_count=Count('matches', filter=Q(matches__status=AdvisoryMatchStatusChoices.NEEDS_REVIEW),
+                           distinct=True),
+    )
+    filterset = filtersets.AdvisoryFilterSet
+    filterset_form = forms.AdvisoryFilterForm
+    table = tables.AdvisoryTable
+
+
+@register_model_view(Advisory)
+class AdvisoryView(generic.ObjectView):
+    queryset = Advisory.objects.all()
+    template_name = 'generic/object.html'
+    layout = layout.SimpleLayout(
+        left_panels=[
+            AdvisoryPanel(),
+            TagsPanel(),
+        ],
+        right_panels=[
+            AdvisoryProductsPanel(),
+            CustomFieldsPanel(),
+            panels.CommentsPanel(),
+        ],
+        bottom_panels=[
+            panels.ObjectsTablePanel(
+                'netbox_ot.advisorymatch',
+                filters={'advisory_id': lambda ctx: ctx['object'].pk},
+                exclude_columns=['advisory', 'title', 'cvss_score'],
+                title=_('Devices and modules'),
+            ),
+        ],
+    )
+
+
+@register_model_view(Advisory, 'csaf', path='csaf')
+class AdvisoryDocumentView(generic.ObjectView):
+    """The CSAF document as it was imported (JSON)."""
+    queryset = Advisory.objects.all()
+
+    def get(self, request, **kwargs):
+        obj = self.get_object(**kwargs)
+        response = JsonResponse(obj.document, json_dumps_params={'indent': 2})
+        name = ''.join(c if c.isalnum() or c in '-_.' else '_' for c in obj.identifier) or 'advisory'
+        response['Content-Disposition'] = f'attachment; filename="{name}.json"'
+        return response
+
+
+@register_model_view(Advisory, 'add', detail=False)
+@register_model_view(Advisory, 'edit')
+class AdvisoryEditView(generic.ObjectEditView):
+    queryset = Advisory.objects.all()
+    form = forms.AdvisoryForm
+
+
+@register_model_view(Advisory, 'delete')
+class AdvisoryDeleteView(generic.ObjectDeleteView):
+    queryset = Advisory.objects.all()
+
+
+@register_model_view(Advisory, 'bulk_import', path='import', detail=False)
+class AdvisoryBulkImportView(generic.BulkImportView):
+    queryset = Advisory.objects.all()
+    model_form = forms.AdvisoryImportForm
+
+
+@register_model_view(Advisory, 'bulk_edit', path='edit', detail=False)
+class AdvisoryBulkEditView(generic.BulkEditView):
+    queryset = Advisory.objects.defer('document')
+    filterset = filtersets.AdvisoryFilterSet
+    table = tables.AdvisoryTable
+    form = forms.AdvisoryBulkEditForm
+
+
+@register_model_view(Advisory, 'bulk_delete', path='delete', detail=False)
+class AdvisoryBulkDeleteView(generic.BulkDeleteView):
+    queryset = Advisory.objects.defer('document')
+    filterset = filtersets.AdvisoryFilterSet
+    table = tables.AdvisoryTable
+
+
+class AdvisoryMatchPanel(panels.ObjectAttributesPanel):
+    advisory = attrs.RelatedObjectAttr('advisory', linkify=True)
+    title = attrs.TextAttr('advisory.title', label=_('Title'))
+    device = attrs.RelatedObjectAttr('device', linkify=True)
+    module = attrs.RelatedObjectAttr('module', linkify=True)
+    status = attrs.ChoiceAttr('status')
+    matched_on = attrs.ChoiceAttr('matched_on', label=_('Matched on'))
+    firmware_version = attrs.TextAttr('firmware_version', label=_('Firmware version'))
+    decided_by = attrs.RelatedObjectAttr('decided_by', linkify=True, label=_('Decided by'))
+    decided_on = attrs.DateTimeAttr('decided_on', spec='date', label=_('Decided on'))
+    description = attrs.TextAttr('description')
+
+
+@register_model_view(AdvisoryMatch, 'list', path='', detail=False)
+class AdvisoryMatchListView(generic.ObjectListView):
+    queryset = AdvisoryMatch.objects.select_related('advisory', 'device', 'module', 'decided_by').defer(
+        'advisory__document')
+    filterset = filtersets.AdvisoryMatchFilterSet
+    filterset_form = forms.AdvisoryMatchFilterForm
+    table = tables.AdvisoryMatchTable
+
+
+@register_model_view(AdvisoryMatch)
+class AdvisoryMatchView(generic.ObjectView):
+    queryset = AdvisoryMatch.objects.select_related('advisory').defer('advisory__document')
+    template_name = 'generic/object.html'
+    layout = layout.SimpleLayout(
+        left_panels=[
+            AdvisoryMatchPanel(),
+            TagsPanel(),
+        ],
+        right_panels=[
+            EvidencePanel('products', title=_('Products of the advisory that match')),
+            EvidencePanel('evidence', title=_('Evidence')),
+            TextPanel('remediation', title=_('Remediation (from the advisory)')),
+            CustomFieldsPanel(),
+            panels.CommentsPanel(),
+        ],
+    )
+
+
+@register_model_view(AdvisoryMatch, 'add', detail=False)
+@register_model_view(AdvisoryMatch, 'edit')
+class AdvisoryMatchEditView(generic.ObjectEditView):
+    queryset = AdvisoryMatch.objects.all()
+    form = forms.AdvisoryMatchForm
+
+
+@register_model_view(AdvisoryMatch, 'delete')
+class AdvisoryMatchDeleteView(generic.ObjectDeleteView):
+    queryset = AdvisoryMatch.objects.all()
+
+
+@register_model_view(AdvisoryMatch, 'bulk_import', path='import', detail=False)
+class AdvisoryMatchBulkImportView(generic.BulkImportView):
+    queryset = AdvisoryMatch.objects.all()
+    model_form = forms.AdvisoryMatchImportForm
+
+
+@register_model_view(AdvisoryMatch, 'bulk_edit', path='edit', detail=False)
+class AdvisoryMatchBulkEditView(generic.BulkEditView):
+    queryset = AdvisoryMatch.objects.all()
+    filterset = filtersets.AdvisoryMatchFilterSet
+    table = tables.AdvisoryMatchTable
+    form = forms.AdvisoryMatchBulkEditForm
+
+
+@register_model_view(AdvisoryMatch, 'bulk_delete', path='delete', detail=False)
+class AdvisoryMatchBulkDeleteView(generic.BulkDeleteView):
+    queryset = AdvisoryMatch.objects.all()
+    filterset = filtersets.AdvisoryMatchFilterSet
+    table = tables.AdvisoryMatchTable
 
 
 #

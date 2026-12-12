@@ -1,0 +1,249 @@
+{
+  "document": {
+    "category": "csaf_security_advisory",
+    "csaf_version": "2.0",
+    "distribution": {
+      "text": "© Copyright 2026 ABB. All rights reserved.",
+      "tlp": {
+        "label": "WHITE"
+      }
+    },
+    "notes": [
+      {
+        "category": "legal_disclaimer",
+        "title": "Test fixture",
+        "text": "Excerpt of 4JXD000128 for the netbox-ot tests: products trimmed, prose removed."
+      }
+    ],
+    "publisher": {
+      "category": "vendor",
+      "name": "ABB PSIRT",
+      "namespace": "https://www.abb.com/global/en/company/about/cybersecurity/alerts-and-notifications"
+    },
+    "references": [
+      {
+        "category": "self",
+        "summary": "ABB CYBERSECURITY ADVISORY - PDF Version ",
+        "url": "https://search.abb.com/library/Download.aspx?DocumentID=4JXD000128&LanguageCode=en&DocumentPartId=&Action=Launch"
+      },
+      {
+        "category": "self",
+        "summary": "ABB CYBERSECURITY ADVISORY - CSAF Version ",
+        "url": "https://psirt.abb.com/csaf/2026/4jxd000128.json"
+      }
+    ],
+    "title": "ABB Ability™ OPTIMAX® NGINX2Root",
+    "tracking": {
+      "id": "4JXD000128",
+      "status": "final",
+      "version": "1",
+      "initial_release_date": "2026-12-11T00:30:00.000Z",
+      "current_release_date": "2026-12-11T00:30:00.000Z",
+      "generator": {
+        "date": "2026-12-11T10:01:23.421Z",
+        "engine": {
+          "name": "Secvisogram",
+          "version": "2.6.22"
+        }
+      },
+      "revision_history": [
+        {
+          "date": "2026-12-11T00:30:00.000Z",
+          "legacy_version": "A",
+          "number": "1",
+          "summary": "Initial version"
+        }
+      ]
+    }
+  },
+  "product_tree": {
+    "branches": [
+      {
+        "branches": [
+          {
+            "branches": [
+              {
+                "category": "product_version",
+                "name": "6.4.x",
+                "product": {
+                  "name": "ABB Ability™ OPTIMAX® 6.4.x",
+                  "product_id": "AV1"
+                }
+              },
+              {
+                "category": "product_version",
+                "name": "6.5.x",
+                "product": {
+                  "name": "ABB Ability™ OPTIMAX® 6.5.x",
+                  "product_id": "AV2"
+                }
+              },
+              {
+                "category": "product_version",
+                "name": "6.4.1 with OS Patch don_osupdate_v6.4.1-261209",
+                "product": {
+                  "name": "ABB Ability™ OPTIMAX® 6.4.1 with OS Patch don_osupdate_v6.4.1-261209",
+                  "product_id": "FX1"
+                }
+              },
+              {
+                "category": "product_version",
+                "name": "6.5.1 with OS Patch don_osupdate_v6.5.1-261209",
+                "product": {
+                  "name": "ABB Ability™ OPTIMAX® 6.5.1 with OS Patch don_osupdate_v6.5.1-261209",
+                  "product_id": "FX2"
+                }
+              }
+            ],
+            "category": "product_name",
+            "name": "ABB Ability™ OPTIMAX®"
+          }
+        ],
+        "category": "vendor",
+        "name": "ABB"
+      }
+    ]
+  },
+  "vulnerabilities": [
+    {
+      "cve": "CVE-2026-123007",
+      "cwe": {
+        "id": "CWE-191",
+        "name": "Integer Underflow (Wrap or Wraparound)"
+      },
+      "title": "CVE-2026-123007",
+      "product_status": {
+        "fixed": [
+          "FX1",
+          "FX2"
+        ],
+        "known_affected": [
+          "AV1",
+          "AV2"
+        ]
+      },
+      "scores": [
+        {
+          "cvss_v3": {
+            "attackComplexity": "HIGH",
+            "attackVector": "NETWORK",
+            "availabilityImpact": "HIGH",
+            "baseScore": 8.1,
+            "baseSeverity": "HIGH",
+            "confidentialityImpact": "HIGH",
+            "environmentalScore": 8.1,
+            "environmentalSeverity": "HIGH",
+            "integrityImpact": "HIGH",
+            "privilegesRequired": "NONE",
+            "scope": "UNCHANGED",
+            "temporalScore": 8.1,
+            "temporalSeverity": "HIGH",
+            "userInteraction": "NONE",
+            "vectorString": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+            "version": "3.1"
+          },
+          "products": [
+            "AV1",
+            "AV2"
+          ]
+        }
+      ],
+      "remediations": [
+        {
+          "category": "vendor_fix",
+          "details": "(vendor_fix text of the advisory)",
+          "product_ids": [
+            "AV1",
+            "AV2"
+          ]
+        },
+        {
+          "category": "workaround",
+          "details": "(workaround text of the advisory)",
+          "product_ids": [
+            "AV1",
+            "AV2"
+          ]
+        },
+        {
+          "category": "mitigation",
+          "details": "(mitigation text of the advisory)",
+          "product_ids": [
+            "AV1",
+            "AV2"
+          ]
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-123634",
+      "cwe": {
+        "id": "CWE-416",
+        "name": "Use After Free"
+      },
+      "title": "CVE-2026-123634",
+      "product_status": {
+        "fixed": [
+          "FX1",
+          "FX2"
+        ],
+        "known_affected": [
+          "AV1",
+          "AV2"
+        ]
+      },
+      "scores": [
+        {
+          "cvss_v3": {
+            "attackComplexity": "HIGH",
+            "attackVector": "NETWORK",
+            "availabilityImpact": "HIGH",
+            "baseScore": 8.1,
+            "baseSeverity": "HIGH",
+            "confidentialityImpact": "HIGH",
+            "environmentalScore": 8.1,
+            "environmentalSeverity": "HIGH",
+            "integrityImpact": "HIGH",
+            "privilegesRequired": "NONE",
+            "scope": "UNCHANGED",
+            "temporalScore": 8.1,
+            "temporalSeverity": "HIGH",
+            "userInteraction": "NONE",
+            "vectorString": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+            "version": "3.1"
+          },
+          "products": [
+            "AV1",
+            "AV2"
+          ]
+        }
+      ],
+      "remediations": [
+        {
+          "category": "vendor_fix",
+          "details": "(vendor_fix text of the advisory)",
+          "product_ids": [
+            "AV1",
+            "AV2"
+          ]
+        },
+        {
+          "category": "workaround",
+          "details": "(workaround text of the advisory)",
+          "product_ids": [
+            "AV1",
+            "AV2"
+          ]
+        },
+        {
+          "category": "mitigation",
+          "details": "(mitigation text of the advisory)",
+          "product_ids": [
+            "AV1",
+            "AV2"
+          ]
+        }
+      ]
+    }
+  ]
+}

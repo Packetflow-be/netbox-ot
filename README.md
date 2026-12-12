@@ -64,6 +64,9 @@ zone register.
 - **Lifecycle**: end of support per device from netbox-lifecycle (device type and modules), checks for
   unsupported devices in secure zones, and a firmware version field on devices and modules.
   [Companion plugins](https://github.com/Packetflow-be/netbox-ot/blob/main/docs/companions.md)
+- **Security advisories**: CSAF advisories (Siemens, CISA, CERT@VDE vendors, ABB, ...) matched to devices and
+  modules by manufacturer, part number and firmware version; a match it cannot confirm is *needs review*, never
+  *affected*. [Security advisories](https://github.com/Packetflow-be/netbox-ot/blob/main/docs/advisories.md)
 - **Branches**: with netbox-branching (separately licensed, optional) the commands take `--branch`, and
   *OT > Settings* sets a default branch for imports and can refuse imports into main. Not recommended:
   branches have to be rebuilt after every netbox-ot upgrade with a migration; `ot_import --dry-run` is the

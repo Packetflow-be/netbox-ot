@@ -1,0 +1,41 @@
+{% extends "ui/panels/_base.html" %}
+{% load i18n %}
+{# The products a CSAF advisory says something about, as the matcher reads them #}
+{% block panel_content %}
+  {% if products %}
+    <div class="table-responsive">
+      <table class="table table-hover attr-table mb-0">
+        <thead>
+          <tr>
+            <th>{% trans "Vendor" %}</th>
+            <th>{% trans "Product" %}</th>
+            <th>{% trans "Order numbers" %}</th>
+            <th>{% trans "Version" %}</th>
+            <th>{% trans "Status" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in products %}
+            <tr>
+              <td>{{ p.vendor|placeholder }}</td>
+              <td>{{ p.name|placeholder }}</td>
+              <td class="font-monospace small">{{ p.order_numbers|join:", "|placeholder }}</td>
+              <td class="font-monospace small">{{ p.version_spec|placeholder }}</td>
+              <td>{% for s in p.statuses %}<span class="badge text-bg-{% if s == 'affected' %}red{% elif s == 'fixed' %}green{% elif s == 'not-affected' %}gray{% else %}orange{% endif %}">{{ s }}</span> {% endfor %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if more %}<div class="card-footer text-muted small">{% blocktrans %}and {{ more }} more{% endblocktrans %}</div>{% endif %}
+  {% else %}
+    <div class="card-body text-muted">{% trans "No products with a status in the stored document" %}</div>
+  {% endif %}
+  {% if has_document %}
+    <div class="card-footer">
+      <a href="{% url 'plugins:netbox_ot:advisory_csaf' pk=object.pk %}" class="btn btn-sm btn-outline-secondary">
+        <i class="mdi mdi-download"></i> {% trans "CSAF document" %}
+      </a>
+    </div>
+  {% endif %}
+{% endblock panel_content %}

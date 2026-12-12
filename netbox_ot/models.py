@@ -14,6 +14,8 @@ from netbox.models import PrimaryModel
 from . import risk, sl
 from .choices import (
     AccessChoices,
+    AdvisoryMatchedOnChoices,
+    AdvisoryMatchStatusChoices,
     ConnectionChoices,
     FieldbusMediumChoices,
     FlowAllowedChoices,
@@ -32,8 +34,8 @@ from .choices import (
 )
 
 __all__ = (
-    'Conduit', 'Fieldbus', 'Flow', 'FlowHop', 'IndustrialService', 'PluginSettings', 'RequirementStatus',
-    'RiskAssessment', 'RiskScenario', 'SystemRequirement', 'Zone',
+    'Advisory', 'AdvisoryMatch', 'Conduit', 'Fieldbus', 'Flow', 'FlowHop', 'IndustrialService', 'PluginSettings',
+    'RequirementStatus', 'RiskAssessment', 'RiskScenario', 'SystemRequirement', 'Zone',
 )
 
 
@@ -1458,6 +1460,206 @@ class RequirementStatus(PrimaryModel):
 
     def get_status_color(self):
         return RequirementStatusChoices.colors.get(self.status)
+
+
+class Advisory(PrimaryModel):
+    """
+    A security advisory in CSAF, as its publisher released it (`manage.py ot_advisories`). The document is kept
+    whole, so its products and versions can be matched again when the assets change.
+    """
+    identifier = models.CharField(
+        verbose_name=_('identifier'),
+        max_length=100,
+        db_collation='natural_sort',
+        help_text=_("The publisher's ID (document.tracking.id), e.g. SSA-123456 or ICSA-25-100-01"),
+    )
+    title = models.CharField(verbose_name=_('title'), max_length=500)
+    publisher = models.CharField(
+        verbose_name=_('publisher'),
+        max_length=200,
+        help_text=_('Who published the advisory: the vendor, or a coordinator such as CISA or CERT@VDE'),
+    )
+    version = models.CharField(
+        verbose_name=_('revision'), max_length=50, blank=True,
+        help_text=_('The revision of the advisory as last imported'),
+    )
+    published = models.DateTimeField(verbose_name=_('published'), blank=True, null=True)
+    updated = models.DateTimeField(verbose_name=_('updated'), blank=True, null=True)
+    cvss_score = models.DecimalField(
+        verbose_name=_('CVSS'), max_digits=3, decimal_places=1, blank=True, null=True,
+        help_text=_('The highest CVSS base score the advisory states'),
+    )
+    severity = models.CharField(
+        verbose_name=_('severity'), max_length=50, blank=True,
+        help_text=_("The advisory's aggregate severity, in the publisher's words"),
+    )
+    cves = ArrayField(
+        base_field=models.CharField(max_length=30),
+        verbose_name=_('CVEs'),
+        blank=True,
+        default=list,
+    )
+    link = models.URLField(
+        verbose_name=_('link'), max_length=500, blank=True,
+        help_text=_("The advisory on the publisher's site"),
+    )
+    source = models.CharField(
+        verbose_name=_('source'), max_length=500, blank=True,
+        help_text=_('The file or URL it was last imported from'),
+    )
+    document = models.JSONField(
+        verbose_name=_('CSAF document'), default=dict, blank=True,
+        help_text=_('The advisory as published'),
+    )
+
+    class Meta:
+        ordering = ('-published', 'identifier')
+        verbose_name = _('advisory')
+        verbose_name_plural = _('advisories')
+        constraints = (
+            models.UniqueConstraint(
+                fields=('publisher', 'identifier'),
+                name='%(app_label)s_%(class)s_unique_publisher_identifier',
+                violation_error_message=_('This publisher already has an advisory with this identifier.'),
+            ),
+        )
+
+    def __str__(self):
+        return self.identifier
+
+    @property
+    def cves_display(self):
+        return ', '.join(self.cves)
+
+
+class AdvisoryMatch(PrimaryModel):
+    """
+    One advisory against one device, or one module of a device: does it apply? The import fills in the status
+    from the manufacturer, part number and firmware version, and says why in the evidence. Once a person decides
+    (decided on is set), a new import leaves the status alone.
+    """
+    advisory = models.ForeignKey(
+        to=Advisory,
+        on_delete=models.CASCADE,
+        related_name='matches',
+        verbose_name=_('advisory'),
+    )
+    device = models.ForeignKey(
+        to='dcim.Device',
+        on_delete=models.CASCADE,
+        related_name='ot_advisory_matches',
+        verbose_name=_('device'),
+    )
+    module = models.ForeignKey(
+        to='dcim.Module',
+        on_delete=models.CASCADE,
+        related_name='ot_advisory_matches',
+        verbose_name=_('module'),
+        blank=True,
+        null=True,
+        help_text=_('The module of the device the advisory names (a PLC CPU, a communication module)'),
+    )
+    status = models.CharField(
+        verbose_name=_('status'),
+        max_length=20,
+        choices=AdvisoryMatchStatusChoices,
+        default=AdvisoryMatchStatusChoices.NEEDS_REVIEW,
+    )
+    matched_on = models.CharField(
+        verbose_name=_('matched on'),
+        max_length=20,
+        choices=AdvisoryMatchedOnChoices,
+        default=AdvisoryMatchedOnChoices.MANUAL,
+    )
+    products = models.TextField(
+        verbose_name=_('products'), blank=True,
+        help_text=_("The advisory's products that matched, one per line, with their versions"),
+    )
+    firmware_version = models.CharField(
+        verbose_name=_('firmware version'), max_length=100, blank=True,
+        help_text=_('The version the match was made with (custom field ot_firmware_version)'),
+    )
+    evidence = models.TextField(
+        verbose_name=_('evidence'), blank=True,
+        help_text=_('Why the import concluded this status'),
+    )
+    remediation = models.TextField(
+        verbose_name=_('remediation'), blank=True,
+        help_text=_('What the advisory says to do for these products'),
+    )
+    decided_by = models.ForeignKey(
+        to='tenancy.Contact',
+        on_delete=models.PROTECT,
+        related_name='ot_advisory_decisions',
+        verbose_name=_('decided by'),
+        blank=True,
+        null=True,
+    )
+    decided_on = models.DateField(
+        verbose_name=_('decided on'),
+        blank=True,
+        null=True,
+        help_text=_('Filled in with today when someone changes the status and no date is given; a decided status '
+                    'is kept by later imports'),
+    )
+
+    class Meta:
+        ordering = ('advisory', 'device', 'module')
+        verbose_name = _('advisory match')
+        verbose_name_plural = _('advisory matches')
+        constraints = (
+            models.UniqueConstraint(
+                fields=('advisory', 'device'),
+                condition=Q(module__isnull=True),
+                name='%(app_label)s_%(class)s_unique_advisory_device',
+                violation_error_message=_('This advisory is already matched to this device.'),
+            ),
+            models.UniqueConstraint(
+                fields=('advisory', 'module'),
+                condition=Q(module__isnull=False),
+                name='%(app_label)s_%(class)s_unique_advisory_module',
+                violation_error_message=_('This advisory is already matched to this module.'),
+            ),
+        )
+
+    def __str__(self):
+        return f'{self.advisory} {self.module or self.device}'
+
+    @property
+    def asset(self):
+        return self.module or self.device
+
+    def clean(self):
+        super().clean()
+        if self.module_id and self.device_id and self.module.device_id != self.device_id:
+            raise ValidationError({'module': _('The module is installed in another device.')})
+
+    def save(self, *args, from_import=False, **kwargs):
+        if self.module_id and not self.device_id:
+            self.device_id = self.module.device_id
+        # As on flows: a person's decision is dated (today, when no date is given); "needs review" is no decision.
+        # The import sets statuses without deciding anything.
+        if self.status == AdvisoryMatchStatusChoices.NEEDS_REVIEW and not from_import:
+            self.decided_on = None
+            self.decided_by = None
+        elif not from_import:
+            before = AdvisoryMatch.objects.filter(pk=self.pk).values('status', 'decided_on').first() \
+                if self.pk else None
+            if before is None:
+                self.decided_on = self.decided_on or timezone.localdate()
+            elif before['status'] != self.status and before['decided_on'] == self.decided_on:
+                self.decided_on = timezone.localdate()
+        super().save(*args, **kwargs)
+
+    def get_status_color(self):
+        return AdvisoryMatchStatusChoices.colors.get(self.status)
+
+    def get_matched_on_color(self):
+        return AdvisoryMatchedOnChoices.colors.get(self.matched_on)
+
+    @property
+    def is_decided(self):
+        return self.decided_on is not None
 
 
 class PluginSettings(models.Model):

@@ -5,6 +5,8 @@ from netbox.tables import PrimaryModelTable, columns
 from tenancy.tables import TenancyColumnsMixin
 
 from .models import (
+    Advisory,
+    AdvisoryMatch,
     Conduit,
     Fieldbus,
     Flow,
@@ -18,8 +20,9 @@ from .models import (
 )
 
 __all__ = (
-    'ConduitTable', 'FieldbusTable', 'FlowHopTable', 'FlowTable', 'IndustrialServiceTable', 'RequirementStatusTable',
-    'RiskAssessmentTable', 'RiskScenarioTable', 'SystemRequirementTable', 'ZoneTable',
+    'AdvisoryMatchTable', 'AdvisoryTable', 'ConduitTable', 'FieldbusTable', 'FlowHopTable', 'FlowTable',
+    'IndustrialServiceTable', 'RequirementStatusTable', 'RiskAssessmentTable', 'RiskScenarioTable',
+    'SystemRequirementTable', 'ZoneTable',
 )
 
 ACCESS_BADGES = """
@@ -304,4 +307,70 @@ class RequirementStatusTable(PrimaryModelTable):
         default_columns = (
             'pk', 'subject', 'requirement', 'security_level', 'status', 'countermeasure', 'assessed_by',
             'assessed_on',
+        )
+
+
+ADVISORY_MATCH_COUNTS = """{% load i18n %}
+{% if record.affected_count %}<span class="badge text-bg-red">{% blocktrans with n=record.affected_count %}{{ n }}
+ affected{% endblocktrans %}</span>{% endif %}
+{% if record.review_count %}<span class="badge text-bg-orange">{% blocktrans with n=record.review_count %}{{ n }}
+ to review{% endblocktrans %}</span>{% endif %}
+"""
+
+
+class AdvisoryTable(PrimaryModelTable):
+    identifier = tables.Column(verbose_name=_('Identifier'), linkify=True)
+    title = tables.Column(verbose_name=_('Title'), linkify=True)
+    publisher = tables.Column(verbose_name=_('Publisher'))
+    published = columns.DateColumn(verbose_name=_('Published'))
+    updated = columns.DateColumn(verbose_name=_('Updated'))
+    cvss_score = tables.Column(verbose_name=_('CVSS'))
+    cves = columns.ArrayColumn(verbose_name=_('CVEs'))
+    link = tables.TemplateColumn(
+        verbose_name=_('Link'),
+        template_code='{% if value %}<a href="{{ value }}" rel="noopener noreferrer">{{ value }}</a>{% endif %}',
+    )
+    open_matches = columns.TemplateColumn(
+        verbose_name=_('Open matches'), template_code=ADVISORY_MATCH_COUNTS, orderable=False,
+    )
+    matches = columns.LinkedCountColumn(
+        verbose_name=_('Matches'), viewname='plugins:netbox_ot:advisorymatch_list',
+        url_params={'advisory_id': 'pk'}, accessor=tables.A('match_count'),
+    )
+    tags = columns.TagColumn(url_name='plugins:netbox_ot:advisory_list')
+
+    class Meta(PrimaryModelTable.Meta):
+        model = Advisory
+        fields = (
+            'pk', 'id', 'identifier', 'title', 'publisher', 'version', 'published', 'updated', 'cvss_score',
+            'severity', 'cves', 'link', 'source', 'open_matches', 'matches', 'description', 'comments', 'tags',
+            'created', 'last_updated',
+        )
+        default_columns = ('pk', 'identifier', 'title', 'publisher', 'updated', 'cvss_score', 'open_matches')
+
+
+class AdvisoryMatchTable(PrimaryModelTable):
+    id = tables.Column(verbose_name=_('ID'), linkify=True)
+    advisory = tables.Column(verbose_name=_('Advisory'), linkify=True)
+    title = tables.Column(verbose_name=_('Title'), accessor=tables.A('advisory__title'))
+    cvss_score = tables.Column(verbose_name=_('CVSS'), accessor=tables.A('advisory__cvss_score'))
+    device = tables.Column(verbose_name=_('Device'), linkify=True)
+    module = tables.Column(verbose_name=_('Module'), linkify=True)
+    status = columns.ChoiceFieldColumn(verbose_name=_('Status'), linkify=True)
+    matched_on = columns.ChoiceFieldColumn(verbose_name=_('Matched on'))
+    firmware_version = tables.Column(verbose_name=_('Firmware'))
+    decided_by = tables.Column(verbose_name=_('Decided by'), linkify=True)
+    decided_on = columns.DateColumn(verbose_name=_('Decided on'))
+    tags = columns.TagColumn(url_name='plugins:netbox_ot:advisorymatch_list')
+
+    class Meta(PrimaryModelTable.Meta):
+        model = AdvisoryMatch
+        fields = (
+            'pk', 'id', 'advisory', 'title', 'cvss_score', 'device', 'module', 'status', 'matched_on',
+            'firmware_version', 'products', 'evidence', 'remediation', 'decided_by', 'decided_on',
+            'description', 'comments', 'tags', 'created', 'last_updated',
+        )
+        default_columns = (
+            'pk', 'advisory', 'title', 'cvss_score', 'device', 'module', 'status', 'matched_on', 'firmware_version',
+            'decided_on',
         )

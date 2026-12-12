@@ -1,0 +1,225 @@
+{
+  "document": {
+    "category": "csaf_security_advisory",
+    "csaf_version": "2.0",
+    "distribution": {
+      "text": "Disclosure is not limited",
+      "tlp": {
+        "label": "WHITE",
+        "url": "https://www.cisa.gov/news-events/news/traffic-light-protocol-tlp-definitions-and-usage"
+      }
+    },
+    "notes": [
+      {
+        "category": "legal_disclaimer",
+        "title": "Test fixture",
+        "text": "Excerpt of ICSA-26-260-04 for the netbox-ot tests: products trimmed, prose removed."
+      }
+    ],
+    "publisher": {
+      "category": "other",
+      "contact_details": "central@cisa.dhs.gov",
+      "name": "CISA",
+      "namespace": "https://www.cisa.gov/"
+    },
+    "references": [
+      {
+        "category": "self",
+        "summary": "Modicon M340 Controller and Communication Modules - SEVD-2025-224-05 CSAF Version",
+        "url": "https://download.schneider-electric.com/files?p_Doc_Ref=SEVD-2025-224-05&p_enDocType=Security+and+Safety+Notice&p_File_Name=sevd-2025-224-05.json"
+      },
+      {
+        "category": "self",
+        "summary": "Modicon M340 Controller and Communication Modules - SEVD-2025-224-05 PDF Version",
+        "url": "https://download.schneider-electric.com/files?p_Doc_Ref=SEVD-2025-224-05&p_enDocType=Security+and+Safety+Notice&p_File_Name=SEVD-2025-224-05.pdf"
+      },
+      {
+        "category": "self",
+        "summary": "ICS Advisory ICSA-26-260-04 JSON",
+        "url": "https://raw.githubusercontent.com/cisagov/CSAF/develop/csaf_files/OT/white/2026/icsa-26-260-04.json"
+      },
+      {
+        "category": "self",
+        "summary": "ICS Advisory ICSA-26-260-04 - Web Version",
+        "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-260-04"
+      }
+    ],
+    "title": "Schneider Electric Modicon M340 Controller and Communication Modules",
+    "tracking": {
+      "id": "ICSA-26-260-04",
+      "status": "final",
+      "version": "4",
+      "initial_release_date": "2025-08-12T04:00:00.000000Z",
+      "current_release_date": "2026-09-17T06:00:00.000000Z",
+      "generator": {
+        "date": "2026-09-02T14:49:15.942072Z",
+        "engine": {
+          "name": "CISA CSAF Generator",
+          "version": "1.5.0"
+        }
+      },
+      "revision_history": [
+        {
+          "date": "2026-09-17T06:00:00.000000Z",
+          "legacy_version": "CISA Republication",
+          "number": "4",
+          "summary": "Initial CISA Republication of Schneider Electric CPCERT SEVD-2025-224-05 advisory"
+        }
+      ]
+    }
+  },
+  "product_tree": {
+    "branches": [
+      {
+        "branches": [
+          {
+            "branches": [
+              {
+                "category": "product_version_range",
+                "name": "vers:generic/<SV1.7_IR27",
+                "product": {
+                  "name": "Ethernet / Serial RTU Module All versions",
+                  "product_id": "CSAFPID-0004",
+                  "product_identification_helper": {
+                    "model_numbers": [
+                      "BMXNOR0200H"
+                    ]
+                  }
+                }
+              }
+            ],
+            "category": "product_name",
+            "name": "Ethernet / Serial RTU Module"
+          },
+          {
+            "branches": [
+              {
+                "category": "product_version",
+                "name": "SV1.7_IR27",
+                "product": {
+                  "name": "Ethernet / Serial RTU Module version SV1.7 IR27",
+                  "product_id": "CSAFPID-0005",
+                  "product_identification_helper": {
+                    "model_numbers": [
+                      "BMXNOR0200H"
+                    ]
+                  }
+                }
+              }
+            ],
+            "category": "product_name",
+            "name": "Ethernet / Serial RTU Module"
+          },
+          {
+            "branches": [
+              {
+                "category": "product_version_range",
+                "name": "vers:intdot/<3.60",
+                "product": {
+                  "name": "Modbus/TCP Ethernet Modicon M340 module Versions prior to 3.60",
+                  "product_id": "CSAFPID-0008",
+                  "product_identification_helper": {
+                    "model_numbers": [
+                      "BMXNOE0100"
+                    ]
+                  }
+                }
+              }
+            ],
+            "category": "product_name",
+            "name": "Modbus/TCP Ethernet Modicon M340 module"
+          },
+          {
+            "branches": [
+              {
+                "category": "product_version",
+                "name": "3.60",
+                "product": {
+                  "name": "Modbus/TCP Ethernet Modicon M340 module Version 3.60",
+                  "product_id": "CSAFPID-0009",
+                  "product_identification_helper": {
+                    "model_numbers": [
+                      "BMXNOE0100"
+                    ]
+                  }
+                }
+              }
+            ],
+            "category": "product_name",
+            "name": "Modbus/TCP Ethernet Modicon M340 module"
+          }
+        ],
+        "category": "vendor",
+        "name": "Schneider Electric"
+      }
+    ]
+  },
+  "vulnerabilities": [
+    {
+      "cve": "CVE-2025-6625",
+      "cwe": {
+        "id": "CWE-20",
+        "name": "Improper Input Validation"
+      },
+      "title": "CVE-2025-6625",
+      "product_status": {
+        "fixed": [
+          "CSAFPID-0009",
+          "CSAFPID-0005"
+        ],
+        "known_affected": [
+          "CSAFPID-0004",
+          "CSAFPID-0008"
+        ]
+      },
+      "scores": [
+        {
+          "cvss_v3": {
+            "attackComplexity": "LOW",
+            "attackVector": "NETWORK",
+            "availabilityImpact": "HIGH",
+            "baseScore": 7.5,
+            "baseSeverity": "HIGH",
+            "confidentialityImpact": "NONE",
+            "integrityImpact": "NONE",
+            "privilegesRequired": "NONE",
+            "scope": "UNCHANGED",
+            "userInteraction": "NONE",
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+            "version": "3.1"
+          },
+          "products": [
+            "CSAFPID-0004",
+            "CSAFPID-0008"
+          ]
+        }
+      ],
+      "remediations": [
+        {
+          "category": "vendor_fix",
+          "details": "(vendor_fix text of the advisory)",
+          "product_ids": [
+            "CSAFPID-0008"
+          ],
+          "url": "https://www.se.com/ww/en/product/BMXNOE0100/network-module-modicon-m340-modbus-tcp-1-x-rj45-flash-memory-card/"
+        },
+        {
+          "category": "vendor_fix",
+          "details": "(vendor_fix text of the advisory)",
+          "product_ids": [
+            "CSAFPID-0004"
+          ],
+          "url": "https://www.se.com/ww/en/product/BMXNOR0200H/ethernet-serial-rtu-module-2-x-rj45/"
+        },
+        {
+          "category": "mitigation",
+          "details": "(mitigation text of the advisory)",
+          "product_ids": [
+            "CSAFPID-0004",
+            "CSAFPID-0008"
+          ]
+        }
+      ]
+    }
+  ]
+}

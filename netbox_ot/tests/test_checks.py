@@ -103,8 +103,10 @@ class ChecksTest(TestCase):
             residual_risk='high', tolerable_risk='medium', risk_accepted_by=self.contact, risk_accepted_on=TODAY,
             risk_acceptance='Replaced next year')
         found = {f.check for f in run_checks(site=self.site)}
-        # The end-of-support checks need netbox-lifecycle data: test_lifecycle.py
-        self.assertEqual(found, set(CHECKS) - {'end-of-support', 'end-of-support-ahead'})
+        # The end-of-support checks need netbox-lifecycle data (test_lifecycle.py), the advisory checks advisory
+        # matches (test_advisories.py)
+        self.assertEqual(found, set(CHECKS) - {'end-of-support', 'end-of-support-ahead', 'advisory-affected',
+                                               'advisory-needs-review'})
 
     def _flow_into_other_plant(self):
         # Saved before 0.5.1 refused it: objects.create skips clean()
