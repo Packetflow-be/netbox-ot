@@ -15,7 +15,10 @@ import like any other source. No database access here: zones come in as a ZoneMa
             logs record is counted once (SUPPLEMENTS: an ENIP Send RR Data and its CIP service, dnp3.log and
             ICSNPP's dnp3_control.log). A CIP service ICSNPP logs as "unknown" is named from its code: a Logix
             tag service ("Write Tag"), or "Service 0x4b, class 0x67". An OPC UA service message the parser could
-            not read (an encrypted session) is the function "Undecoded message".
+            not read (an encrypted session) is the function "Undecoded message". A DCE-RPC call (dce_rpc.log) on
+            an OPC DA interface is OPC DA ("IOPCSyncIO::Write"); DCE-RPC and OPC DA calls on a dynamic port the
+            endpoint mapper handed out count without that port. A scanner's request on a port the protocol does
+            not use by default (a parser misreading a probe) counts as part of its port scan.
   conn.log  connections whose uid has no protocol-log request: the protocol Zeek identified from the payload
             (the "service" field: rdp, ssh, ssl, modbus, ...), or else "tcp/<port>" (not identified; no protocol
             is guessed from the port). TCP attempts that were never answered (S0, REJ, ...) are skipped, and so
@@ -47,7 +50,8 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .observations import protocol_value
+from ..choices import IndustrialProtocolChoices
+from .observations import OPCUA_UNDECODED, protocol_value
 
 # Responses carry no action of their own; counted as requests they would show up with a function no table has
 # ("READ_COILS_EXCEPTION", "read-property-multiple-ack") and, now that such requests count as possibly changing
@@ -107,7 +111,95 @@ def _iec104_command(record):
     return True if from_orig != confirmation else REVERSED
 
 
-# Protocol logs: stream -> (protocol name for the importer, function fields in order of preference,
+def _hart_ip_direct_request(record):
+    # A command of a Direct PDU request; the response's line carries the response code
+    return record.get('direct_pdu_contents_response_response_code') is None
+
+
+# OPC DA interfaces (OPC Foundation opcda.idl, opccomn.idl): IID -> (name, methods from opnum 3; 0-2 are IUnknown's).
+# Zeek's dce_rpc.log names an interface it does not know "unknown-<IID>" and its operations "unknown-<opnum>".
+_OPC_SYNC_IO = ('Read', 'Write')
+_OPC_ASYNC_IO2 = ('Read', 'Write', 'Refresh2', 'Cancel2', 'SetEnable', 'GetEnable')
+_OPC_GROUP_STATE = ('GetState', 'SetState', 'SetName', 'CloneGroup')
+_OPC_SERVER_LIST = ('EnumClassesOfCategories', 'GetClassDetails', 'CLSIDFromProgID')
+_OPC_ENUM = ('Next', 'Skip', 'Reset', 'Clone')
+OPC_DA_INTERFACES = {
+    '39c13a4d-011e-11d0-9675-0020afd8adb3': ('IOPCServer', ('AddGroup', 'GetErrorString', 'GetGroupByName',
+                                                            'GetStatus', 'RemoveGroup', 'CreateGroupEnumerator')),
+    '39c13a4e-011e-11d0-9675-0020afd8adb3': ('IOPCServerPublicGroups', ('GetPublicGroupByName',
+                                                                        'RemovePublicGroup')),
+    '39c13a4f-011e-11d0-9675-0020afd8adb3': ('IOPCBrowseServerAddressSpace', (
+        'QueryOrganization', 'ChangeBrowsePosition', 'BrowseOPCItemIDs', 'GetItemID', 'BrowseAccessPaths')),
+    '39c13a50-011e-11d0-9675-0020afd8adb3': ('IOPCGroupStateMgt', _OPC_GROUP_STATE),
+    '8e368666-d72e-4f78-87ed-647611c61c9f': ('IOPCGroupStateMgt2', _OPC_GROUP_STATE + ('SetKeepAlive',
+                                                                                       'GetKeepAlive')),
+    '39c13a51-011e-11d0-9675-0020afd8adb3': ('IOPCPublicGroupStateMgt', ('GetState', 'MoveToPublic')),
+    '39c13a52-011e-11d0-9675-0020afd8adb3': ('IOPCSyncIO', _OPC_SYNC_IO),
+    '730f5f0f-55b1-4c81-9e18-ff8a0904e1fa': ('IOPCSyncIO2', _OPC_SYNC_IO + ('ReadMaxAge', 'WriteVQT')),
+    '39c13a53-011e-11d0-9675-0020afd8adb3': ('IOPCAsyncIO', ('Read', 'Write', 'Refresh', 'Cancel')),
+    '39c13a71-011e-11d0-9675-0020afd8adb3': ('IOPCAsyncIO2', _OPC_ASYNC_IO2),
+    '0967b97b-36ef-423e-b6f8-6bff1e40d39d': ('IOPCAsyncIO3', _OPC_ASYNC_IO2 + ('ReadMaxAge', 'WriteVQT',
+                                                                               'RefreshMaxAge')),
+    '39c13a54-011e-11d0-9675-0020afd8adb3': ('IOPCItemMgt', ('AddItems', 'ValidateItems', 'RemoveItems',
+                                                             'SetActiveState', 'SetClientHandles', 'SetDatatypes',
+                                                             'CreateEnumerator')),
+    '39c13a55-011e-11d0-9675-0020afd8adb3': ('IEnumOPCItemAttributes', _OPC_ENUM),
+    '39c13a70-011e-11d0-9675-0020afd8adb3': ('IOPCDataCallback', ('OnDataChange', 'OnReadComplete',
+                                                                  'OnWriteComplete', 'OnCancelComplete')),
+    '39c13a72-011e-11d0-9675-0020afd8adb3': ('IOPCItemProperties', ('QueryAvailableProperties', 'GetItemProperties',
+                                                                    'LookupItemIDs')),
+    '5946da93-8b39-4ec8-ab3d-aa73df5bc86f': ('IOPCItemDeadbandMgt', ('SetItemDeadband', 'GetItemDeadband',
+                                                                     'ClearItemDeadband')),
+    '3e22d313-f08b-41a5-86c8-95e95cb49ffc': ('IOPCItemSamplingMgt', (
+        'SetItemSamplingRate', 'GetItemSamplingRate', 'ClearItemSamplingRate', 'SetItemBufferEnable',
+        'GetItemBufferEnable')),
+    '39227004-a18f-4b57-8b0a-5235670f4468': ('IOPCBrowse', ('GetProperties', 'Browse')),
+    '85c0b427-2893-4cbc-bd78-e5fc5146f08f': ('IOPCItemIO', ('Read', 'WriteVQT')),
+    'f31dfde1-07b6-11d2-b2d8-0060083ba1fb': ('IOPCShutdown', ('ShutdownRequest',)),
+    'f31dfde2-07b6-11d2-b2d8-0060083ba1fb': ('IOPCCommon', ('SetLocaleID', 'GetLocaleID', 'QueryAvailableLocaleIDs',
+                                                            'GetErrorString', 'SetClientName')),
+    '13486d50-4821-11d2-a494-3cb306c10000': ('IOPCServerList', _OPC_SERVER_LIST),
+    '9dd0b56c-ad9e-43ee-8305-487f3188bf7a': ('IOPCServerList2', _OPC_SERVER_LIST),
+    '55c382c8-21c7-4e88-96c1-becfb1e3f483': ('IOPCEnumGUID', _OPC_ENUM),
+}
+_OPC_DA_BY_NAME = {name: methods for name, methods in OPC_DA_INTERFACES.values()}
+# Ports DCE-RPC listens on by itself: the endpoint mapper (135, 593 over HTTP) and SMB named pipes (139, 445).
+# Any other port of a DCE-RPC call (DCOM included) is one the endpoint mapper handed out for the call.
+DCE_RPC_PORTS = {135, 139, 445, 593}
+DCE_RPC_PROTOCOLS = ('dce_rpc', 'opcda')
+
+
+def _opc_da_call(record):
+    """(interface, method) of an OPC DA call in dce_rpc.log, or None for another interface."""
+    endpoint = str(record.get('endpoint') or '')
+    uuid = endpoint[len('unknown-'):].lower() if endpoint.startswith('unknown-') else None
+    if uuid in OPC_DA_INTERFACES:
+        name, methods = OPC_DA_INTERFACES[uuid]
+    elif endpoint in _OPC_DA_BY_NAME:  # a Zeek whose uuid_endpoint_map was extended with the OPC interfaces
+        name, methods = endpoint, _OPC_DA_BY_NAME[endpoint]
+    else:
+        return None
+    operation = str(record.get('operation') or '')
+    opnum = operation[len('unknown-'):] if operation.startswith('unknown-') else None
+    if opnum is not None and opnum.isdigit():
+        index = int(opnum) - 3
+        operation = methods[index] if 0 <= index < len(methods) else f'opnum {opnum}'
+    return name, operation
+
+
+def _dce_rpc_protocol(record):
+    return 'opcda' if _opc_da_call(record) else 'dce_rpc'
+
+
+def _dce_rpc_function(record):
+    """'IOPCSyncIO::Write' for an OPC DA call, 'IWbemServices::ExecQuery' for any other."""
+    call = _opc_da_call(record)
+    endpoint, operation = call or (record.get('endpoint'), record.get('operation'))
+    return '::'.join(str(part) for part in (endpoint, operation) if part not in UNSET)
+
+
+# Protocol logs: stream -> (protocol name for the importer, or a function of the record that returns it,
+# function fields in order of preference,
 # how to tell a request: (field, values), a function of the record (True, False or REVERSED), or None when every
 # record is a request)
 STREAMS = {
@@ -129,7 +221,12 @@ STREAMS = {
     'bacnet_device_control': ('bacnet', ('pdu_service',), _bacnet_request),
     'opcua_binary': ('opcua', ('req_identifier_str',), None),
     'omron_fins_general': ('fins', ('command_code',), ('icf_data_type', ('Command (0)',))),
-    'hart_ip_general': ('hart-ip', (), None),
+    # ICSNPP hart-ip: hart_ip_general has one line per message, its Token Passing PDU command (a HART command
+    # passed through to the device) or else the message itself (Session Initiate, Keep Alive, Read Audit Log); the
+    # commands of a Direct PDU are lines of hart_ip_direct_pdu_command, without a response code in a request
+    'hart_ip_direct_pdu_command': ('hart-ip', ('direct_pdu_command_command_number',), _hart_ip_direct_request),
+    'hart_ip_general': ('hart-ip', ('token_passing_pdu_command_number', 'header_message_id'),
+                        ('header_message_type_message_type', ('Request',))),
     'profinet_io_cm': ('profinet', ('operation_num', 'operation_type'), _profinet_request),
     # cert-lv/spicy-iec104 (in Malcolm's Zeek): commands by ASDU type (C_SC_NA_1); iec104_telemetry holds the
     # outstation's reports, not requests
@@ -138,13 +235,17 @@ STREAMS = {
     'iec104_query': ('iec104', ('asdu_type',), _iec104_command),
     'iec104_ctrl': ('iec104', ('asdu_type',), _iec104_command),
     'iec104_param': ('iec104', ('asdu_type',), _iec104_command),
+    # Zeek's dce_rpc.log: one line per call, the interface (endpoint) and its operation; an OPC DA interface is OPC DA
+    'dce_rpc': (_dce_rpc_protocol, ('endpoint', 'operation'), None),
 }
 # Streams that log a request another stream already logged, on the same connection: stream -> (that stream,
 # functions that repeat it, or None for all). An ENIP Send RR Data or Send Unit Data carries the CIP request that
-# cip.log names; ICSNPP's dnp3_control.log details a SELECT or OPERATE that dnp3.log already has.
+# cip.log names; ICSNPP's dnp3_control.log details a SELECT or OPERATE that dnp3.log already has; a HART-IP Direct
+# PDU carries the commands hart_ip_direct_pdu_command.log lists.
 SUPPLEMENTS = {
     'enip': ('cip', {'Send RR Data', 'Send Unit Data'}),
     'dnp3_control': ('dnp3', None),
+    'hart_ip_general': ('hart_ip_direct_pdu_command', {'Direct PDU'}),
 }
 # ControlLogix and CompactLogix tag services: class-specific CIP service codes that ICSNPP logs as "unknown" when
 # the request path names a tag symbolically (no class) or the Symbol object (0x6b); 0x4c on the Template object
@@ -280,7 +381,6 @@ def _ipv4(value):
 
 OPCUA_MESSAGES = {'HEL': 'Hello', 'ACK': 'Acknowledge', 'OPN': 'OpenSecureChannel', 'CLO': 'CloseSecureChannel',
                   'RHE': 'ReverseHello'}
-OPCUA_UNDECODED = 'Undecoded message'
 
 
 def _is_request(record, request):
@@ -326,6 +426,8 @@ def _function(record, fields):
     """The first function field that is set; 'Run (0x0401)' becomes 'Run', 'IEC104::C_SC_NA_1' 'C_SC_NA_1'."""
     if 'cip_service' in fields and str(record.get('cip_service') or '').lower() == 'unknown':
         return _cip_service(record)
+    if 'endpoint' in fields:
+        return _dce_rpc_function(record)
     if record.get('msg_type') in OPCUA_MESSAGES and not record.get('req_identifier_str'):
         return OPCUA_MESSAGES[record['msg_type']]
     if record.get('msg_type') == 'MSG' and not (record.get('req_identifier_str') or record.get('res_identifier_str')):
@@ -461,12 +563,13 @@ def to_observations(logs, zone_map, captures=None):
     reverse_uids = {r['uid'] for r in logs.get('opcua_binary', []) if r.get('msg_type') == 'RHE' and r.get('uid')}
 
     stream_uids = {primary: set() for primary, _funcs in SUPPLEMENTS.values()}
-    for stream, (proto, func_fields, request) in STREAMS.items():
+    for stream, (protocol, func_fields, request) in STREAMS.items():
         primary, repeated = SUPPLEMENTS.get(stream, (None, None))
         for record in logs.get(stream, []):
             verdict = True if request is None else _is_request(record, request)
             if not verdict:
                 continue
+            proto = protocol(record) if callable(protocol) else protocol
             func = _function(record, func_fields)
             uid = record.get('uid')
             if primary and uid in stream_uids[primary] and (repeated is None or func in repeated):
@@ -484,8 +587,10 @@ def to_observations(logs, zone_map, captures=None):
             if uid in reverse_uids:
                 # The responder is the client: it listens on id.resp_p and sends the requests to the server
                 src, dst, connection = dst, src, 'reverse-connect'
-            add(src, dst, proto, int(port) if port and str(port).isdigit() else None, record.get('proto'),
-                func, _ts(record.get('ts')), connection=connection)
+            port = int(port) if port and str(port).isdigit() else None
+            if proto in DCE_RPC_PROTOCOLS and port not in DCE_RPC_PORTS:
+                port = None  # a dynamic port the endpoint mapper handed out: not one to keep open
+            add(src, dst, proto, port, record.get('proto'), func, _ts(record.get('ts')), connection=connection)
             if uid:
                 covered.add(uid)
                 if stream in stream_uids:
@@ -527,9 +632,9 @@ def to_observations(logs, zone_map, captures=None):
             if port:
                 logged_transports[(str(src), str(dst), port)].add(transport)
             continue
-        services = [s.strip() for s in (record.get('service') or '').split(',') if s.strip()]
-        service = next((s for s in services if protocol_value(s)), services[0] if services else '')
-        proto = service or (f'{transport}/{port}' if port else transport or 'ip')
+        proto = _conn_service(record) or (f'{transport}/{port}' if port else transport or 'ip')
+        if proto in DCE_RPC_PROTOCOLS and port not in DCE_RPC_PORTS:
+            port = None
         from_conn.add(add(src, dst, proto, port, transport if transport in ('tcp', 'udp') else None, '', ts))
 
     from_conn = _fold_conn_only(requests, from_conn, logged_transports)
@@ -537,9 +642,12 @@ def to_observations(logs, zone_map, captures=None):
     # A scanner's connections are reconnaissance, not plant traffic: what it reached with only conn.log to show for
     # it (nmap's version probes carry data too) becomes one request per destination without a port, so the flow
     # says the path exists without a wall of ports. Its protocol-log requests (S7 or Modbus reads) stay as they are.
+    # A protocol parser that matches on the payload also misreads some of a scanner's probes (ICSNPP's HART-IP on
+    # tcp/135): a scanner's protocol-log requests on a port the protocol does not use by default join its scan too.
     scans = _scans(tried, carried, zone_map)
     scanners = {scan['ip'] for scan in scans}
-    for key in sorted(from_conn, key=str):  # a set: sorted, so every run builds the same flows
+    probes = {key for key in requests if key not in from_conn and key[0] in scanners and _off_default_port(key)}
+    for key in sorted(from_conn | probes, key=str):  # sets: sorted, so every run builds the same flows
         if key[0] in scanners:
             entry = requests.pop(key)
             add(ipaddress.IPv4Address(key[0]), ipaddress.IPv4Address(key[1]), 'port scan', None, None, '',
@@ -592,6 +700,27 @@ def to_observations(logs, zone_map, captures=None):
         summary.update(start=start.isoformat(), end=end.isoformat(),
                        hours=round((end - start).total_seconds() / 3600, 1))
     return assets, flows, summary
+
+
+def _off_default_port(key):
+    """A request of an industrial protocol on a port that is not one of the protocol's usual ports."""
+    protocol, port = protocol_value(key[2]), key[3]
+    ports = IndustrialProtocolChoices.DEFAULT_PORTS.get(protocol)
+    return bool(port and ports and port not in ports and key[6] == '')
+
+
+# Names in conn.log's service field that are an authentication inside another protocol, not the protocol itself
+AUTHENTICATION_SERVICES = {'ntlm', 'gssapi', 'krb', 'krb_tcp'}
+
+
+def _conn_service(record):
+    """
+    The protocol of a conn.log record from its service field: the first one the importer knows, else the first that
+    is not only an authentication (NTLM inside DCE-RPC, SMB or HTTP), else the first.
+    """
+    services = [s.strip() for s in (record.get('service') or '').split(',') if s.strip()]
+    carrier = next((s for s in services if s.lower() not in AUTHENTICATION_SERVICES), services[0] if services else '')
+    return next((s for s in services if protocol_value(s)), carrier)
 
 
 def _fold_conn_only(requests, from_conn, logged_transports=None):
@@ -649,14 +778,47 @@ def _fold_conn_only(requests, from_conn, logged_transports=None):
     return folded | {key for key in from_conn if not key[3]}
 
 
+_THIS_NETWORK = ipaddress.ip_network('0.0.0.0/8')
+
+
+def _plant_address(ip):
+    """
+    A private address a plant can use: not public, and not one of the reserved ranges Python also calls private
+    (240.0.0.0/4, 0.0.0.0/8, loopback) that only spoofed or broken packets carry.
+    """
+    return ip.is_private and not (ip.is_reserved or ip.is_loopback or ip in _THIS_NETWORK)
+
+
+def _two_way(record):
+    """A connection in which the responder answered: TCP as _answered(), UDP and others when it sent anything."""
+    if record.get('proto') == 'tcp':
+        return _answered(record)
+    if 'd' in (record.get('history') or ''):
+        return True
+    try:
+        return int(record.get('resp_pkts') or 0) > 0 or int(record.get('resp_bytes') or 0) > 0
+    except (TypeError, ValueError):
+        return False
+
+
+def _ranked_services(services, top):
+    """The services of a network, identified industrial protocols first (they say which network is the plant's)."""
+    industrial = set(IndustrialProtocolChoices.values())
+    ranked = sorted(services.most_common(), key=lambda item: protocol_value(item[0]) not in industrial)
+    shown = max(top, sum(1 for name, _n in ranked if protocol_value(name) in industrial))
+    return ranked[:shown]
+
+
 def survey(logs, zone_map=None, top=4):
     """
     The networks a capture holds, for a first import without zones: (networks, public) where networks is a list of
     {network (/24), hosts, connections, services [(name, connections)], unplaced (hosts no zone of `zone_map`
-    holds)} sorted by network, and public is the number of public addresses seen. Hosts are originators and the
-    responders that answered; an unanswered TCP attempt (a scan) does not make a host.
+    holds), quiet} sorted by network, and public is the number of public or reserved addresses seen. Hosts are
+    originators and the responders that answered; an unanswered TCP attempt (a scan) does not make a host. A quiet
+    network had no connection to it answered and none of its hosts opened one that was answered: what a flood of
+    spoofed sources leaves behind. Industrial protocols lead the services, then the most used.
     """
-    networks = defaultdict(lambda: {'hosts': set(), 'connections': 0, 'services': Counter()})
+    networks = defaultdict(lambda: {'hosts': set(), 'connections': 0, 'active': 0, 'services': Counter()})
     public = set()
     for record in logs.get('conn', []):
         src, dst = _ipv4(record.get('id.orig_h')), _ipv4(record.get('id.resp_h'))
@@ -666,17 +828,19 @@ def survey(logs, zone_map=None, top=4):
         transport = record.get('proto')
         answered = transport != 'tcp' or _answered(record)
         for ip in (src, dst) if answered else (src,):
-            if ip.is_private:
+            if _plant_address(ip):
                 networks[ipaddress.ip_network(f'{ip}/24', strict=False)]['hosts'].add(ip)
             else:
                 public.add(ip)
-        if answered and dst.is_private:
+        if _plant_address(src) and _two_way(record):
+            networks[ipaddress.ip_network(f'{src}/24', strict=False)]['active'] += 1
+        if answered and _plant_address(dst):
             entry = networks[ipaddress.ip_network(f'{dst}/24', strict=False)]
             entry['connections'] += 1
             port = record.get('id.resp_p')
-            services = [x.strip() for x in (record.get('service') or '').split(',') if x.strip()]
-            if services:
-                entry['services'][next((x for x in services if protocol_value(x)), services[0])] += 1
+            service = _conn_service(record)
+            if service:
+                entry['services'][service] += 1
             elif transport in ('tcp', 'udp') and port and str(port).isdigit():
                 entry['services'][f'{transport}/{port}'] += 1
     rows = []
@@ -686,8 +850,9 @@ def survey(logs, zone_map=None, top=4):
             continue
         rows.append({
             'network': str(network), 'hosts': len(hosts), 'connections': entry['connections'],
-            'services': entry['services'].most_common(top),
+            'services': _ranked_services(entry['services'], top),
             'unplaced': sum(1 for h in hosts if not (zone_map and zone_map.zone_of(h))),
+            'quiet': not entry['connections'] and not entry['active'],
         })
     return rows, len(public)
 
@@ -697,16 +862,33 @@ def _services_text(row):
     return f'; serves {services}' if services else ''
 
 
+QUIET_SHOWN = 5
+
+
+def _quiet_text(quiet):
+    """One line for the quiet networks: how many, with how many hosts, and the first few."""
+    shown = ', '.join(row['network'] for row in quiet[:QUIET_SHOWN])
+    more = f' and {len(quiet) - QUIET_SHOWN} more' if len(quiet) > QUIET_SHOWN else ''
+    return (f"{len(quiet)} network(s) with {sum(row['hosts'] for row in quiet)} host(s) that only sent connections "
+            f"nobody answered (spoofed sources or a flood): {shown}{more}")
+
+
 def survey_lines(rows, public):
-    """The survey as text lines, one per network."""
+    """The survey as text lines, one per network; the quiet networks in one line at the end."""
     lines = []
     for row in rows:
+        if row.get('quiet'):
+            continue
         placed = '' if not row['unplaced'] else (
             ', in no zone' if row['unplaced'] == row['hosts'] else f", {row['unplaced']} in no zone")
         lines.append(f"{row['network']:<18} {row['hosts']:>3} host(s) {row['connections']:>8} connection(s){placed}"
                      f"{_services_text(row)}")
+    quiet = [row for row in rows if row.get('quiet')]
+    if quiet:
+        lines.append(f'plus {_quiet_text(quiet)}; left out of a draft zone map')
     if public:
-        lines.append(f'plus {public} public address(es): they go to the outside zone unless the zone map names them')
+        lines.append(f'plus {public} public or reserved address(es): they go to the outside zone unless the zone map '
+                     f'names them')
     return lines
 
 
@@ -721,17 +903,23 @@ network,zone,purdue_level,type
 
 
 def write_zone_map_draft(rows, path):
-    """A zone map to edit, for the networks of survey() with hosts in no zone; returns the number of lines."""
+    """
+    A zone map to edit, for the networks of survey() with hosts in no zone, except the quiet ones (one comment line
+    at the end); returns the number of lines.
+    """
     lines = 0
     with open(path, 'w', encoding='utf-8') as f:
         f.write(ZONE_MAP_DRAFT_HEADER)
         for row in rows:
-            if not row['unplaced']:
+            if not row['unplaced'] or row.get('quiet'):
                 continue
             f.write(f"# {row['network']}: {row['hosts']} host(s), {row['connections']} connection(s)"
                     f"{_services_text(row)}\n")
             f.write(f"{row['network']},{row['network']},,\n")
             lines += 1
+        quiet = [row for row in rows if row['unplaced'] and row.get('quiet')]
+        if quiet:
+            f.write(f'# Left out: {_quiet_text(quiet)}. Add a line by hand for any that is a real network.\n')
     return lines
 
 

@@ -14,7 +14,7 @@
 - Protocols: Modbus TCP/RTU/ASCII, S7comm(-plus), PROFINET IO, PROFIBUS DP, EtherNet/IP (CIP),
   OPC UA/DA, DNP3, IEC 60870-5-101/104, IEC 61850 MMS/GOOSE, BACnet/IP and MS/TP, KNXnet/IP, MQTT,
   HART-IP, EtherCAT, CANopen, Omron FINS, MELSEC. Flows also take the IT protocols seen on OT paths
-  (RDP, SSH, VNC, TeamViewer, AnyDesk, IPsec, OpenVPN, WireGuard, HTTP(S), SMB, DNS, NTP, SNMP, Syslog).
+  (RDP, SSH, VNC, TeamViewer, AnyDesk, IPsec, OpenVPN, WireGuard, HTTP(S), SMB, DCE-RPC, DNS, NTP, SNMP, Syslog).
 - Both have the usual list/detail/edit/bulk views, filters (by protocol, role, port, zone, site,
   fieldbus), REST API (`/api/plugins/ot/industrial-services/`, `/fieldbuses/`) and GraphQL. The
   device and VM panel lists an asset's services and the buses it is gateway for.

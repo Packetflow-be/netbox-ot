@@ -32,12 +32,20 @@ line per network that no zone holds yet, then stops without importing. Name the 
 type, delete what you do not want, and import with `--zone-map zones.csv`. An import into a site without any
 zone prints the same list before it stops.
 
+The services list identified industrial protocols first, then the most used others, so the plant's network
+stands out from its neighbours. Two kinds of addresses stay out of the draft: the reserved ranges that only
+spoofed or broken packets carry (240.0.0.0/4, 0.0.0.0/8, loopback; counted with the public addresses), and
+networks whose hosts only sent connections that nobody answered and that no connection reached (the sources of a
+spoofed flood). Those are summed up in one line and one comment in the draft; add a line by hand for any that is
+a real network. (A public capture with spoofed sources gave a draft of 26,816 networks, 22,556 of them in
+240.0.0.0/4, for a plant on a single /24.)
+
 ```
 Networks in the conn log (per /24):        (the public 4SICS ICS lab capture, day 2)
   10.10.10.0/24        3 host(s)    30350 connection(s), in no zone; serves tcp/102 (30336), s7comm (14)
   192.168.88.0/24     21 host(s)     7599 connection(s), in no zone; serves http (5808), ssl (367), tcp/80 (325), ...
   192.168.89.0/24      2 host(s)        2 connection(s), in no zone
-  plus 4 public address(es): they go to the outside zone unless the zone map names them
+  plus 4 public or reserved address(es): they go to the outside zone unless the zone map names them
 ```
 
 ```
@@ -58,7 +66,8 @@ Scope prefixes to their site, or give each plant its own VRF.
 The Purdue level means two different things depending on the line:
 
 - on a **network** line it is the **zone's** level (the zone's most critical one). It is not copied onto the
-  assets in that network: a cell at level 1 also holds its HMI and engineering station.
+  assets in that network: a cell at level 1 also holds its HMI and engineering station. For `--split` it does
+  count for the zone's assets that have no level of their own.
 - on an **address** line it is that **asset's** level. It is set on the NetBox device or VM (when its level is
   still empty), and it is what `--split` uses to separate a cell's controllers from its supervisory assets.
 
@@ -73,7 +82,9 @@ network,zone,purdue_level,type
 ```
 
 Here the PLCs and the HMI share zone *Cell A* (level 1); `--split "Cell A"` puts the HMI and the engineering
-station at .30 in *Cell A (supervisory)*, so their reads and writes to the PLCs become flows.
+station at .30 in *Cell A (supervisory)* and the PLCs, which have no level of their own, in *Cell A (control)* by
+the zone's level, so their reads and writes to the PLCs become flows. In a zone whose network line has no level,
+assets without a level stay in the zone they were split from, and the import lists them.
 
 ## What is read
 
@@ -90,10 +101,12 @@ station at .30 in *Cell A (supervisory)*, so their reads and writes to the PLCs 
 | `bacnet`, `bacnet_property`, `bacnet_device_control` (ICSNPP) | BACnet/IP | `pdu_service` | not an ACK, error, reject or abort PDU, nor a service named `...-ack` or `ERROR: ...`, nor a device-control line with a `result` (the response); from either side (see below) |
 | `opcua_binary` (ICSNPP) | OPC UA | `req_identifier_str`, else the message type; *Undecoded message* for a service message the parser could not read (an encrypted session) | every record |
 | `omron_fins_general` (ICSNPP) | Omron FINS | `command_code` | `icf_data_type` = Command |
-| `hart_ip_general` (ICSNPP) | HART-IP | none | every record |
+| `hart_ip_general` (ICSNPP) | HART-IP | the HART command of a Token Passing PDU (`token_passing_pdu_command_number`), else the message (`header_message_id`: *Session Initiate*, *Keep Alive*, *Read Audit Log*) | `header_message_type_message_type` = Request; not a *Direct PDU* on a connection `hart_ip_direct_pdu_command` has requests for |
+| `hart_ip_direct_pdu_command` (ICSNPP) | HART-IP | `direct_pdu_command_command_number` (one line per command of a Direct PDU) | no response code (the response's line has one) |
 | `profinet_io_cm` (ICSNPP) | PROFINET (CM) | `operation_num` (`Connect`, `Write`, ...) | `packet_type` = Request, from `source_h` |
 | `iec104_write`, `iec104_read`, `iec104_query`, `iec104_ctrl`, `iec104_param` ([spicy-iec104](https://github.com/cert-lv/spicy-iec104), in Malcolm's Zeek) | IEC 60870-5-104 | `asdu_type` (`C_SC_NA_1`, ...) | every record: one per command, from the side that sent the command |
 | `mqtt_publish`, `mqtt_subscribe` (Zeek) | MQTT through a broker | `PUBLISH` and the topic | see below |
+| `dce_rpc` (Zeek) | OPC DA for the OPC interfaces, else DCE-RPC | `<interface>::<operation>` (`IOPCSyncIO::Write`, `IWbemServices::ExecQuery`) | every record (one per call); see below |
 | `conn` | from Zeek's payload detection (`service`), else none | none | see below |
 
 Every request runs from the connection's originator to its responder (`id.orig_h` -> `id.resp_h`, destination
@@ -117,6 +130,24 @@ which carries a PLC-5/SLC command of its own) and stays unclassified.
 **IEC 60870-5-104.** Plain Zeek and the zkg packages have no IEC 104 parser; Malcolm's Zeek image carries
 spicy-iec104, and so does a Zeek with that package installed. Without it, IEC 104 is a `tcp/2404` flow with no
 functions.
+
+**HART-IP.** HART commands are classified by the HART universal and common-practice command tables (commands 0
+to 89): *Write Polling Address*, the range, damping, unit and tag writes and the trims are write, *Enter/Exit Fixed
+Current Mode*, *Perform Device Reset* and *Lock Device* control. ICSNPP logs command 58 (*Write Unit Tag,
+Descriptor, Date*) under the name of command 57 and command 83 (*Reset Device Variable Trim*) under that of 82,
+so those names count as write. Device-specific commands, the 16-bit commands above 89 (`unknown-0x...`) and
+*Send Command to Sub-Device*, which carries another command, stay unclassified.
+
+**DCE-RPC and OPC DA.** Zeek's `dce_rpc.log` names the interface and operation of every call it knows
+(`IWbemServices::ExecQuery`: WMI), and the protocol is DCE-RPC. Zeek has no names for the OPC Foundation's
+interfaces and logs them as `unknown-<IID>` and `unknown-<opnum>`; the importer knows the IIDs and method order of
+OPC DA 1 to 3 and the OPC common interfaces (`opcda.idl`, `opccomn.idl`), so a call on one of them is an OPC DA
+request with its method: `IOPCSyncIO::Write` and the other writes are write, group, item and browse calls read
+(they are the client's own subscription, as in OPC UA), callbacks from the server other. A call on a port other
+than the endpoint mapper (135, 593) or SMB (139, 445) runs on a dynamic port the endpoint mapper handed out for
+it, so it is counted without its port: the flow keeps tcp/135 instead of a list of ephemeral ports, and its
+evidence says how many calls ran on dynamic ports. A connection whose `service` names only an authentication
+(`ntlm`, `gssapi`, `krb`) next to its protocol counts as that protocol.
 
 **OPC UA Reverse Connect.** When the originator of an OPC UA connection sent a ReverseHello (`RHE`), the server
 opened the connection and the client sends the requests over it. Those records then count the other way round:
@@ -154,8 +185,20 @@ The import says so ("Port scan: 192.168.2.88 (Visitors) tried 1015 TCP ports on 
 the flows between the two zones carry it in their evidence, and what the scanner reached with only `conn.log`
 to show for it becomes one *port scan* request per destination without ports, instead of a flow with dozens of
 ports. Its requests in a protocol log (an S7 or Modbus read from a scan script) stay as they are: they did
-reach the controller. On the 4SICS day-2 capture this turns eight flows from the visitors' network, one with
-55 ports, into three.
+reach the controller. A protocol log's request on a port the protocol does not use by default joins the scan
+too: parsers that match on the payload misread some probes (ICSNPP's HART-IP once found *HART-IP servers* on
+tcp/135 and on ephemeral UDP ports), and no industrial service is created from them. On the 4SICS day-2 capture
+this turns eight flows from the visitors' network, one with 55 ports, into three. A flow lists up to two
+scanners by name in its evidence; more become one line with the largest three. A scanned host is reported as
+*target of a port scan from ...*, not as a server.
+
+**Encrypted OPC UA.** An OPC UA session with SignAndEncrypt, as recommended, shows its service messages but not
+what they ask. They count as *Undecoded message*, which no table classifies, and the flow's evidence says how
+many messages were encrypted and that the service is not visible.
+
+**Clocks that were never set.** Packet times before 2000 (a capture device that started at 1970-01-01) are
+imported as they are, and the import warns with the number of flows and the earliest time. Shift the capture's
+timestamps (`editcap -t <seconds>`) and import again for real first and last seen dates.
 
 A flow from an external zone is marked as remote access, unless all it carried is unidentified UDP, ICMP or a
 port scan: a stray packet from the internet is not someone working in the plant. Its evidence then says it was
@@ -166,7 +209,7 @@ not marked; set it by hand if someone does work through that path.
 Every import ends with the observed hosts that match no device or VM at the site and in the VRF, hosts inside
 a zone first: these are the assets a passive capture found and nobody documented. `--unknown-report FILE.csv`
 writes all of them with their zone, first/last seen, number of peers, what they answered (protocol and
-port), what they used, and their open ports.
+port), what they used, their open ports, and the scanners that port-scanned them (`scanned_by`).
 
 `--unknown-import DIR` writes those inside a zone of the plant as NetBox bulk-import files (devices,
 interfaces, IP addresses), with `--unknown-role` and `--unknown-device-type` as defaults; see

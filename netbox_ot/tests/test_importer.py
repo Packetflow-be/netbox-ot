@@ -579,6 +579,21 @@ class SiteAndVRFScopeTest(TestCase):
                       'still holds 192.168.0.0/24, so addresses in it fall back to it when a later import has no '
                       'levels. Delete it, or keep it as the parent of the parts', lines)
 
+    def test_split_says_which_hosts_stay_behind(self):
+        """Hosts without a level (and no zone level) stay in the zone the others were split from: said, not hidden."""
+        self._apply(self.site_a)
+        assets = [{'ip': '192.168.0.10', 'zone': 'Cell', 'purdue_level': 1},
+                  {'ip': '192.168.0.20', 'zone': 'Cell', 'purdue_level': 2},
+                  {'ip': '192.168.0.31', 'zone': 'Cell'}, {'ip': '192.168.0.32', 'zone': 'Cell'}]
+        lines = []
+        stats = apply_plan(build_plan(assets, [], {}, split_zones=True), self.site_a, log=lines.append, move=True)
+        self.assertEqual(stats['hosts left in a split zone without a Purdue level'], 2)
+        self.assertNotIn('zones left without members by a split', stats)
+        self.assertIn('zone Cell keeps 2 host(s) without a Purdue level after the split into Cell (control), Cell '
+                      '(supervisory): 192.168.0.31, 192.168.0.32. Give them a level (an address line in the zone map, '
+                      "a level on the zone's network line, or in NetBox) to place them in a part", lines)
+        self.assertFalse([line for line in lines if 'no members left' in line])
+
     def test_region_prefix_when_the_site_has_none(self):
         zone, _stats, _lines = self._apply(self.site_b, assets=[{'ip': '192.168.5.1', 'zone': 'Cell'}])
         self.assertEqual([str(p.prefix) for p in zone.prefixes.all()], ['192.168.0.0/20'])

@@ -15,7 +15,7 @@ from utilities.testing import create_test_device
 
 from netbox_ot.importers import functions, zeek
 from netbox_ot.importers.netbox_zones import zone_map_from_netbox
-from netbox_ot.importers.observations import build_plan
+from netbox_ot.importers.observations import build_plan, protocol_value
 from netbox_ot.models import Flow, IndustrialService, Zone
 
 T0 = 1793520000  # 2026-11-01T08:00:00Z
@@ -366,6 +366,170 @@ class CaptureBenchFindingsTest(SimpleTestCase):
                                     (self.ORIG, self.RESP, 'modbus', '', 502): 1,
                                     (self.ORIG, self.RESP, 'udp/502', '', 502): 1})
 
+    def test_hart_ip_commands(self):
+        requests = self._requests({
+            'hart_ip_general': [
+                {'id.resp_p': 5094, 'header_message_type_message_type': 'Request',
+                 'header_message_id': 'Session Initiate'},
+                {'id.resp_p': 5094, 'header_message_type_message_type': 'Response',
+                 'header_message_id': 'Session Initiate'},
+                {'id.resp_p': 5094, 'header_message_type_message_type': 'Request', 'header_message_id': 'Keep Alive'},
+                # A HART command passed through to the device, and its answer
+                {'id.resp_p': 5094, 'header_message_type_message_type': 'Request',
+                 'header_message_id': 'Token Passing PDU', 'token_passing_pdu_command_number': 'Write Polling Address'},
+                {'id.resp_p': 5094, 'header_message_type_message_type': 'Response',
+                 'header_message_id': 'Token Passing PDU', 'token_passing_pdu_command_number': 'Write Polling Address'},
+                {'id.resp_p': 5094, 'header_message_type_message_type': 'Publish', 'header_message_id': 'Direct PDU'},
+                # Its commands are in hart_ip_direct_pdu_command
+                {'id.resp_p': 5094, 'header_message_type_message_type': 'Request', 'header_message_id': 'Direct PDU'},
+            ],
+            'hart_ip_direct_pdu_command': [
+                {'id.resp_p': 5094, 'direct_pdu_command_command_number': 'Read Primary Variable',
+                 'direct_pdu_command_byte_count': 0},
+                {'id.resp_p': 5094, 'direct_pdu_command_command_number': 'Read Primary Variable',
+                 'direct_pdu_command_byte_count': 6, 'direct_pdu_contents_response_response_code': 0},
+                {'id.resp_p': 5094, 'direct_pdu_command_command_number': 'Enter/Exit Fixed Current Mode',
+                 'direct_pdu_command_byte_count': 4},
+                {'id.resp_p': 5094, 'direct_pdu_command_command_number': 'unknown-0x20b',
+                 'direct_pdu_command_byte_count': 2},
+            ],
+        })
+        functions_seen = {func: count for (_s, _d, _p, func, _port), count in requests.items()}
+        self.assertEqual(functions_seen, {'Session Initiate': 1, 'Keep Alive': 1, 'Write Polling Address': 1,
+                                          'Read Primary Variable': 1, 'Enter/Exit Fixed Current Mode': 1,
+                                          'unknown-0x20b': 1})
+        self.assertEqual({func: functions.classify('hart-ip', func) for func in functions_seen},
+                         {'Session Initiate': 'other', 'Keep Alive': 'other', 'Write Polling Address': 'write',
+                          'Read Primary Variable': 'read', 'Enter/Exit Fixed Current Mode': 'control',
+                          'unknown-0x20b': 'unclassified'})
+        # conn.log names the parser's analyzer
+        self.assertEqual(protocol_value('spicy_hart_ip_udp'), 'hart-ip')
+
+    def test_dce_rpc_and_opc_da(self):
+        opc = 'unknown-39c13a52-011e-11d0-9675-0020afd8adb3'  # IOPCSyncIO: Zeek has no name for it
+        requests = self._requests({'dce_rpc': [
+            {'id.resp_p': 135, 'endpoint': 'IObjectExporter', 'operation': 'ServerAlive2'},
+            {'uid': 'C2', 'id.resp_p': 49702, 'endpoint': opc, 'operation': 'unknown-4'},
+            {'uid': 'C2', 'id.resp_p': 49702, 'endpoint': 'unknown-39c13a4d-011e-11d0-9675-0020afd8adb3',
+             'operation': 'unknown-6'},
+            {'uid': 'C3', 'id.resp_p': 2250, 'endpoint': 'IWbemServices', 'operation': 'ExecQuery'},
+        ]}, conn=[
+            {'uid': 'C1', 'id.resp_p': 135, 'proto': 'tcp', 'service': 'dce_rpc', 'conn_state': 'SF',
+             'history': 'ShADadFf'},
+            # DCOM on another dynamic port, NTLM inside it, without a call Zeek logged
+            {'uid': 'C4', 'id.resp_p': 49703, 'proto': 'tcp', 'service': 'ntlm,dce_rpc', 'conn_state': 'SF',
+             'history': 'ShADadFf'},
+        ])
+        self.assertEqual(requests, {
+            (self.ORIG, self.RESP, 'dce_rpc', 'IObjectExporter::ServerAlive2', 135): 1,
+            (self.ORIG, self.RESP, 'opcda', 'IOPCSyncIO::Write', None): 1,
+            (self.ORIG, self.RESP, 'opcda', 'IOPCServer::GetStatus', None): 1,
+            (self.ORIG, self.RESP, 'dce_rpc', 'IWbemServices::ExecQuery', None): 1,
+            (self.ORIG, self.RESP, 'dce_rpc', '', None): 1,
+        })
+        assets, flows = self._flows({'dce_rpc': [
+            {'id.resp_p': 49702, 'endpoint': opc, 'operation': 'unknown-4'},
+            {'id.resp_p': 49702, 'endpoint': opc, 'operation': 'unknown-3'},
+            {'id.resp_p': 2250, 'endpoint': 'IWbemServices', 'operation': 'ExecQuery'},
+            {'id.resp_p': 135, 'endpoint': 'epmapper', 'operation': 'ept_map'},
+        ]})
+        plan = build_plan(assets, flows, {})
+        by_protocol = {f.protocol: f for f in plan.flows}
+        self.assertEqual((by_protocol['opc-da'].access, by_protocol['opc-da'].port_mappings), (['read', 'write'], []))
+        self.assertEqual(by_protocol['dce-rpc'].port_mappings, ['tcp/135'])  # not 2250: the endpoint mapper's pick
+        self.assertIn('1 call(s) on dynamic ports', by_protocol['dce-rpc'].evidence)
+        self.assertEqual(by_protocol['dce-rpc'].name, 'Control room -> Cell PLCs DCE-RPC (MS-RPC)')
+
+    def test_encrypted_opc_ua_is_said_in_the_evidence(self):
+        assets = [{'ip': self.ORIG, 'zone': 'Control room'}, {'ip': self.RESP, 'zone': 'Cell PLCs'}]
+        flows = [{'src': self.ORIG, 'dst': self.RESP, 'proto': 'opcua', 'func': 'Undecoded message', 'count': 12}]
+        flow = build_plan(assets, flows, {}).flows[0]
+        self.assertIn('OPC UA: 12 message(s) in encrypted sessions (SignAndEncrypt, as recommended): the service is '
+                      'not visible in the capture', flow.evidence)
+
+
+class SurveyTest(SimpleTestCase):
+    """--suggest-zone-map on a capture with a spoofed flood (#67): reserved and quiet networks stay out of the draft."""
+
+    def setUp(self):
+        def conn(src, dst, port, service, state, history, proto='tcp'):
+            return {'id.orig_h': src, 'id.resp_h': dst, 'id.resp_p': port, 'proto': proto, 'service': service,
+                    'conn_state': state, 'history': history}
+        records = [conn('10.0.0.7', '10.0.0.5', 80, 'http', 'SF', 'ShADadFf') for _ in range(5)]
+        records += [conn('10.0.0.7', '10.0.0.5', 502, 'modbus', 'SF', 'ShADadFf'),
+                    conn('10.0.0.7', '10.0.1.9', 161, 'snmp', 'SF', 'Dd', 'udp'),
+                    # Spoofed sources of a SYN flood and a UDP flood: nobody answers them
+                    conn('255.3.4.5', '10.0.0.5', 502, None, 'S0', 'S'),
+                    conn('172.20.5.9', '10.0.0.5', 502, None, 'S0', 'S'),
+                    conn('172.20.6.9', '10.0.0.5', 9999, None, 'S0', 'D', 'udp')]
+        self.rows, self.public = zeek.survey({'conn': records})
+
+    def test_quiet_and_reserved_networks(self):
+        rows = {row['network']: row for row in self.rows}
+        self.assertEqual(self.public, 1)  # 255.3.4.5 is reserved: not a plant network
+        self.assertEqual(sorted(rows), ['10.0.0.0/24', '10.0.1.0/24', '172.20.5.0/24', '172.20.6.0/24'])
+        self.assertEqual({n for n, row in rows.items() if row['quiet']}, {'172.20.5.0/24', '172.20.6.0/24'})
+        # Industrial protocols first, even when HTTP carried more
+        self.assertEqual(rows['10.0.0.0/24']['services'], [('modbus', 1), ('http', 5), ('udp/9999', 1)])
+        lines = zeek.survey_lines(self.rows, self.public)
+        self.assertEqual(len(lines), 4)
+        self.assertEqual(lines[2], 'plus 2 network(s) with 2 host(s) that only sent connections nobody answered '
+                                   '(spoofed sources or a flood): 172.20.5.0/24, 172.20.6.0/24; left out of a draft '
+                                   'zone map')
+        self.assertIn('plus 1 public or reserved address(es)', lines[3])
+
+    def test_draft_leaves_quiet_networks_out(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            draft = Path(tmp, 'zones.csv')
+            self.assertEqual(zeek.write_zone_map_draft(self.rows, draft), 2)
+            text = draft.read_text()
+        self.assertEqual([line for line in text.splitlines() if not line.startswith('#')][1:],
+                         ['10.0.0.0/24,10.0.0.0/24,,', '10.0.1.0/24,10.0.1.0/24,,'])
+        self.assertIn('# Left out: 2 network(s) with 2 host(s)', text)
+
+
+class SplitAndEvidenceTest(SimpleTestCase):
+    """The documented split example on a first import, and the wording of scans (#67)."""
+
+    ASSETS = [{'ip': '10.10.10.10', 'zone': 'Cell A'}, {'ip': '10.10.10.11', 'zone': 'Cell A'},
+              {'ip': '10.10.10.20', 'zone': 'Cell A', 'purdue_level': '2'},
+              {'ip': '10.10.20.5', 'zone': 'Office'}]
+    FLOWS = [{'src': '10.10.10.20', 'dst': '10.10.10.10', 'proto': 'modbus', 'func': 'WRITE_SINGLE_REGISTER'}]
+    SUMMARY = {'zones': [{'name': 'Cell A', 'purdue_level': '1', 'type': 'ot'}]}
+
+    def test_a_zone_level_places_the_members_without_one(self):
+        plan = build_plan(self.ASSETS, self.FLOWS, self.SUMMARY, split_zones=['Cell A'])
+        self.assertEqual(plan.not_split, {})
+        self.assertEqual({name: (z.purdue_level, sorted(z.member_ips)) for name, z in plan.zones.items()}, {
+            'Cell A (control)': ('1', ['10.10.10.10', '10.10.10.11']),
+            'Cell A (supervisory)': ('2', ['10.10.10.20']),
+            'Office': ('', ['10.10.20.5']),
+        })
+        self.assertEqual([(f.source, f.destination, f.access) for f in plan.flows],
+                         [('Cell A (supervisory)', 'Cell A (control)', ['write'])])
+        self.assertEqual(plan.asset_levels, {'10.10.10.20': '2'})  # the zone's level is not the PLCs' own
+
+    def test_without_a_zone_level_the_others_stay(self):
+        plan = build_plan(self.ASSETS + [{'ip': '10.10.10.5', 'zone': 'Cell A', 'purdue_level': '1'}], self.FLOWS,
+                          {}, split_zones=['Cell A'])
+        self.assertEqual(sorted(plan.zones), ['Cell A', 'Cell A (control)', 'Cell A (supervisory)', 'Office'])
+        self.assertEqual(sorted(plan.zones['Cell A'].member_ips), ['10.10.10.10', '10.10.10.11'])
+
+    def test_many_port_scans_make_one_line(self):
+        scans = [{'ip': f'10.10.20.{n}', 'from': 'Office', 'to': 'Cell A', 'ports': 1000 - n, 'hosts': 2}
+                 for n in range(1, 6)]
+        flows = [{'src': '10.10.20.5', 'dst': '10.10.10.10', 'proto': 'port scan'}]
+        plan = build_plan(self.ASSETS, flows, {**self.SUMMARY, 'scans': scans})
+        evidence = plan.flows[0].evidence
+        self.assertIn('5 port scans, the largest from 10.10.20.1 (999 ports), 10.10.20.2 (998 ports), 10.10.20.3 '
+                      '(997 ports) and 2 more', evidence)
+        self.assertNotIn('Port scan from', evidence)
+        plan = build_plan(self.ASSETS, flows, {**self.SUMMARY, 'scans': scans[:1]})
+        self.assertIn('Port scan from 10.10.20.1: 999 TCP ports tried on 2 host(s)', plan.flows[0].evidence)
+        # The scanned PLC is a target, not a server of "port scan"
+        target = plan.hosts['10.10.10.10']
+        self.assertEqual((target.serves, target.scanned_by), (set(), {'10.10.20.5'}))
+
 
 class FunctionTableTest(SimpleTestCase):
     """Function names as the ICSNPP parsers write them (#67)."""
@@ -406,7 +570,10 @@ class PortScanTest(SimpleTestCase):
         records += [conn('P2', '10.10.20.5', 8081, 'RSTO', 'ShR', 0), conn('H1', '10.10.20.5', 80, 'SF', 'ShADadFf')]
         read = {'ts': T0, 'uid': 'D3', 'id.orig_h': '10.10.20.9', 'id.resp_h': '10.10.10.10', 'id.resp_p': 102,
                 'is_orig': True, 'function_name': 'Read Variable'}
-        logs = {'conn': records, 's7comm': [read]}
+        # ICSNPP's HART-IP parser misreads the scanner's HTTP probe
+        probe = {'ts': T0, 'uid': 'D1', 'id.orig_h': '10.10.20.9', 'id.resp_h': '10.10.10.10', 'id.resp_p': 80,
+                 'header_message_type_message_type': 'Request', 'header_message_id': 'unknown-0x7f'}
+        logs = {'conn': records, 's7comm': [read], 'hart_ip_general': [probe]}
         self.assets, self.flows, self.summary = zeek.to_observations(logs, ZONES)
 
     def test_scan_is_reported_and_collapsed(self):
@@ -414,9 +581,11 @@ class PortScanTest(SimpleTestCase):
                                                   'ports': 124, 'hosts': 1}])
         scanner = sorted((f['proto'], f.get('port'), f.get('func', '')) for f in self.flows
                          if f['src'] == '10.10.20.9')
-        # Its S7 read stays; everything else it reached is one request without a port
+        # Its S7 read stays; everything else it reached is one request without a port, the HART-IP request the
+        # parser read in its probe to port 80 included
         self.assertEqual(scanner, [('port scan', None, ''), ('s7comm', 102, 'Read Variable')])
         self.assertEqual(next(f['count'] for f in self.flows if f['proto'] == 'port scan'), 2)
+        self.assertFalse([f for f in self.flows if f['proto'] == 'hart-ip'])
         client = sorted(f.get('port') for f in self.flows if f['src'] == '10.10.20.5')
         self.assertEqual(client, [80])  # the probe to 8081 is not traffic
         # Answered ports are open ports, probe or not
@@ -471,8 +640,13 @@ class ZoneMapLevelsTest(SimpleTestCase):
     def test_why_a_zone_is_not_split(self):
         assets = [{k: v for k, v in a.items() if k != 'purdue_level'} for a in self.assets]
         plan = build_plan(assets, self.flows, self.summary, split_zones=['Cell', 'Nowhere'])
-        self.assertEqual(plan.not_split, {'Cell': 'none of its assets has a Purdue level',
-                                          'Nowhere': 'no asset of the input is in this zone'})
+        self.assertEqual(plan.not_split, {
+            'Cell': "its assets are all in one band (control), the zone's level (1) counted for those without their "
+                    "own",
+            'Nowhere': 'no asset of the input is in this zone'})
+        summary = {**self.summary, 'zones': []}
+        plan = build_plan(assets, self.flows, summary, split_zones=['Cell'])
+        self.assertEqual(plan.not_split, {'Cell': 'none of its assets has a Purdue level'})
 
 
 def asset(name, ip, site):
@@ -627,6 +801,18 @@ class ZeekImportCommandTest(TestCase):
                 form.save()
         created = Device.objects.get(name='unknown-10.10.20.5-plant-2')
         self.assertEqual((created.site.slug, created.custom_field_data.get('ot_purdue_level')), ('plant-2', '2'))
+
+    def test_capture_clock_not_set(self):
+        """Packet times near 1970: imported as they are, with a warning."""
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, 'conn.log').write_text(json.dumps({
+                'ts': 12.5, 'uid': 'C1', 'id.orig_h': '10.10.20.5', 'id.orig_p': 50000, 'id.resp_h': '10.10.10.10',
+                'id.resp_p': 502, 'proto': 'tcp', 'service': 'modbus', 'conn_state': 'SF',
+                'history': 'ShADadFf'}) + '\n')
+            out = StringIO()
+            call_command('ot_import', tmp, '--site', 'plant', '--dry-run', stdout=out)
+        self.assertIn('1 flow(s) were first seen before 2000 (the earliest 1970-01-01T00:00:12.500000+00:00): the '
+                      "capture's clock was not set", out.getvalue())
 
     def test_zeek_needs_zones(self):
         empty = Site.objects.create(name='Empty', slug='empty')

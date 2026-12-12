@@ -25,6 +25,9 @@ from netbox_ot.importers.observations import (
     with_netbox_levels,
 )
 
+# Packet times before this year come from a capture device whose clock was never set (1970-01-01 and on)
+PLAUSIBLE_YEAR = 2000
+
 
 class Command(BranchCommand):
     help = ('Import zones, flows, Purdue levels and industrial services from observation files '
@@ -121,6 +124,12 @@ class Command(BranchCommand):
             raise CommandError(f'Invalid input: {e}')
         self.stdout.write(f'Plan: {len(plan.zones)} zones, {len(plan.flows)} flows, '
                           f'{len(plan.asset_levels)} assets with a Purdue level')
+        early = sorted(fp.first_seen for fp in plan.flows if fp.first_seen and fp.first_seen.year < PLAUSIBLE_YEAR)
+        if early:
+            self.stdout.write(self.style.WARNING(
+                f'{len(early)} flow(s) were first seen before {PLAUSIBLE_YEAR} (the earliest {early[0].isoformat()}): '
+                f'the capture\'s clock was not set. Their first and last seen dates are imported as they are; shift '
+                f'the capture\'s timestamps (editcap -t) and import again for real dates'))
         if plan.unidentified_ports:
             self.stdout.write('Open OT ports without an identified protocol (no service created; name the protocol '
                               'under "services" in assets.json, or add the service by hand):')
@@ -233,6 +242,7 @@ class Command(BranchCommand):
         for row in in_zones[:20]:
             seen = f" seen {row['first_seen'][:10]}..{row['last_seen'][:10]}" if row['first_seen'] else ''
             serves = f", serves {row['serves']}" if row['serves'] else ''
+            serves += f", target of a port scan from {row['scanned_by']}" if row['scanned_by'] else ''
             self.stdout.write(f"  {row['ip']} in {row['zone']}: {row['peers']} peer(s){serves}{seen}")
         if len(in_zones) > 20:
             self.stdout.write(f'  ... and {len(in_zones) - 20} more')
