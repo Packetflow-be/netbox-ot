@@ -67,7 +67,8 @@ Paginate every list query, as for NetBox's own objects: `pagination: {limit: 50}
 | `ot_import <dir> --site <slug> ...` | Imports Zeek logs or observation files ([Importer](importer.md)) |
 | `ot_check [--site <slug>] [--fail-on ...] [--json]` | Runs the consistency checks; exit status 1 on findings |
 | `ot_rules [--site <slug>] [--device <firewall>] [--format csv\|json]` | Exports firewall rules |
+| `ot_firewall_compare --source FILE --site <slug> [--device <firewall>] [--vdom NAME] [--json]` | Compares a FortiGate configuration with the site's flows; reads only ([Comparing a firewall's policy](firewall-compare.md)) |
 | `ot_requirements [--csv FILE] [--dry-run]` | Loads the IEC 62443-3-3 requirement identifiers, and levels and wording from your copy ([System requirements](requirements.md)) |
 
-With netbox-branching installed, all five take `--branch NAME`, and `ot_demo` and `ot_import` also `--main`
+With netbox-branching installed, all six take `--branch NAME`, and `ot_demo` and `ot_import` also `--main`
 (see [Working in a branch](branching.md)). `ot_demo` takes `--user` for the change log.

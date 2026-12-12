@@ -42,7 +42,7 @@ permission (superusers have it).
 - *Refuse imports into main*: those two commands will not write to main at all, `--main` included, so test data
   cannot land in the real inventory by accident. A `--dry-run` import still runs.
 
-`ot_check` and `ot_rules` only read; they ignore the default branch, so a nightly check keeps watching main. The
+`ot_check`, `ot_rules` and `ot_firewall_compare` only read; they ignore the default branch, so a nightly check keeps watching main. The
 settings themselves are not branched: they are the same whichever branch is active.
 
 ## Things to know
