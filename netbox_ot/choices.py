@@ -277,6 +277,7 @@ class FlowProtocolChoices(ChoiceSet):
     HTTP = 'http'
     HTTPS = 'https'
     SMB = 'smb'
+    DCE_RPC = 'dce-rpc'
     DNS = 'dns'
     NTP = 'ntp'
     SNMP = 'snmp'
@@ -298,6 +299,7 @@ class FlowProtocolChoices(ChoiceSet):
             (HTTP, 'HTTP'),
             (HTTPS, 'HTTPS'),
             (SMB, 'SMB'),
+            (DCE_RPC, 'DCE-RPC (MS-RPC)'),
             (DNS, 'DNS'),
             (NTP, 'NTP'),
             (SNMP, 'SNMP'),
@@ -309,7 +311,7 @@ class FlowProtocolChoices(ChoiceSet):
         **IndustrialProtocolChoices.DEFAULT_PORT_MAPPINGS,
         RDP: ['tcp/3389'], SSH: ['tcp/22'], TELNET: ['tcp/23'], VNC: ['tcp/5900'], TEAMVIEWER: ['tcp/5938'],
         ANYDESK: ['tcp/7070'], IPSEC: ['udp/500', 'udp/4500'], OPENVPN: ['udp/1194'], WIREGUARD: ['udp/51820'],
-        HTTP: ['tcp/80'], HTTPS: ['tcp/443'], SMB: ['tcp/445'], DNS: ['udp/53'], NTP: ['udp/123'],
+        HTTP: ['tcp/80'], HTTPS: ['tcp/443'], SMB: ['tcp/445'], DCE_RPC: ['tcp/135'], DNS: ['udp/53'], NTP: ['udp/123'],
         SNMP: ['udp/161'], SYSLOG: ['udp/514'],
     }
     TRANSPORT = {

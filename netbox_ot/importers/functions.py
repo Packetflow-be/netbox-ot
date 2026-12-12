@@ -241,10 +241,110 @@ PROFINET_IO = _table(
     other=('Control',),
 )
 
+# HART universal (0-22, 38, 48) and common-practice commands (33-89) by the names ICSNPP's HART-IP parser writes,
+# the names of the HART specifications and the command numbers. ICSNPP logs command 58 (Write Unit Tag,
+# Descriptor, Date) under the name of command 57 and command 83 (Reset Device Variable Trim) under that of 82, so
+# those names take the class that changes the device. Command 77 (Send Command to Sub-Device) carries another
+# command; what ICSNPP has no name for ("unknown-0x67": device-specific commands, common-practice commands above
+# 89) is not in the table: unclassified.
+HART = _table(
+    read=(
+        'Read Unique Identifier', 'Read Primary Variable', 'Read Loop Current', 'Read Dynamic Variable',
+        'Read Loop Current and Percent of Range', 'Read Dynamic Variables and Loop Current',
+        'Read Loop Configuration', 'Read Dynamic Variable Classifications', 'Read Device Variable',
+        'Read Device Variables with Status', 'Read Unique Identifier Tag', 'Read Unique Identifier Associated With Tag',
+        'Read Message', 'Read Tag', 'Read Tag Descriptor Date', 'Read Primary Variable Transducer Information',
+        'Read Device Information', 'Read Final Assembly Number', 'Read Long Tag', 'Read Unique Identifier Long Tag',
+        'Read Unique Identifier Associated With Long Tag', 'Read Device Variables', 'Read Additional Device Status',
+        'Read Dynamic Variable Assignments', 'Read Device Variable Information',
+        'Read Analog Channel and Percent of Range', 'Read Dynamic Variables and Primary Variable Analog Channel',
+        'Read Analog Channels', 'Read Analog Channel Information', 'Read Analog Channel Endpoint Values',
+        'Find Device', 'Read I/O System Capabilities', 'Poll Sub-Device', 'Pull Sub-Device', 'Read Lock Device State',
+        'Read Aggregated Commands', 'Read Device Variable Trim Points', 'Read Device Variable Trim Guidelines',
+        'Read Sub-Device Identity Summary', 'Read I/O Channel Statistics', 'Read Sub-Device Statistics',
+        # Read Audit Log is a HART-IP message of its own (the server's session log)
+        'Read Audit Log',
+        '0', '1', '2', '3', '7', '8', '9', '11', '12', '13', '14', '15', '16', '20', '21', '33', '48', '50', '54',
+        '57', '60', '61', '62', '63', '70', '73', '74', '75', '76', '78', '80', '81', '84', '85', '86',
+    ),
+    write=(
+        'Write Polling Address', 'Write Message', 'Write Tag Descriptor Date', 'Write Tag, Descriptor, Date',
+        'Write Final Assembly Number', 'Write Long Tag', 'Write Primary Variable Damping Value',
+        'Write Primary Variable Range Values', 'Set Primary Variable Upper Range Value',
+        'Set Primary Variable Lower Range Value', 'Reset Configuration Changed Flag', 'EEPROM Control',
+        'Set Primary Variable Zero', 'Write Primary Variable Units', 'Trim Loop Current Zero', 'Trim Loop Current Gain',
+        'Write Primary Variable Transfer Function', 'Write Primary Variable Transducer Serial Number',
+        'Write Dynamic Variable Assignments', 'Set Device Variable Zero', 'Write Device Variable Units',
+        'Write Device Variable Damping Value', 'Write Device Variable Transducer Serial No.',
+        'Write Device Variable Transducer Serial Number', 'Write Unit Tag, Descriptor, Date',
+        'Read Unit Tag, Descriptor, Date', 'Write Number of Response Preambles',
+        'Write Analog Channel Additional Damping Value', 'Write Analog Channel Range Values',
+        'Trim Analog Channel Zero',
+        'Trim Analog Channel Gain', 'Write Analog Channel Transfer Function', 'Write Device Variable',
+        'Write Device Variable Trim Point', 'Reset Device Variable Trim', 'Write I/O System Master Mode',
+        'Write I/O System Retry Count', 'Set Real-Time Clock',
+        '6', '17', '18', '19', '22', '34', '35', '36', '37', '38', '39', '43', '44', '45', '46', '47', '49', '51', '52',
+        '53', '55', '56', '58', '59', '64', '65', '67', '68', '69', '79', '82', '83', '87', '88', '89',
+    ),
+    # Fixed current and fixed analog channel modes drive the loop to a value the master sets; Lock Device shuts the
+    # other masters out
+    control=('Enter/Exit Fixed Current Mode', 'Perform Self-Test', 'Perform Device Reset',
+             'Enter/Exit Fixed Analog Channel Mode', 'Lock Device', 'Squawk', '40', '41', '42', '66', '71', '72'),
+    other=('Session Initiate', 'Session Close', 'Keep Alive'),
+)
+
+# OPC DA (Data Access) over DCOM, as the importer names a call from Zeek's dce_rpc.log: "<interface>::<method>"
+# (opcda.idl and opccomn.idl of the OPC Foundation). Groups and items are the client's subscription (as in OPC UA);
+# what changes the server are the writes and the public groups other clients share. The callbacks (IOPCDataCallback,
+# IOPCShutdown) run from the server to the client.
+OPC_DA = _table(
+    read=(
+        'IOPCServer::AddGroup', 'IOPCServer::GetErrorString', 'IOPCServer::GetGroupByName', 'IOPCServer::GetStatus',
+        'IOPCServer::RemoveGroup', 'IOPCServer::CreateGroupEnumerator', 'IOPCServerPublicGroups::GetPublicGroupByName',
+        'IOPCBrowseServerAddressSpace::QueryOrganization', 'IOPCBrowseServerAddressSpace::ChangeBrowsePosition',
+        'IOPCBrowseServerAddressSpace::BrowseOPCItemIDs', 'IOPCBrowseServerAddressSpace::GetItemID',
+        'IOPCBrowseServerAddressSpace::BrowseAccessPaths', 'IOPCGroupStateMgt::GetState', 'IOPCGroupStateMgt::SetState',
+        'IOPCGroupStateMgt::SetName', 'IOPCGroupStateMgt::CloneGroup', 'IOPCGroupStateMgt2::GetState',
+        'IOPCGroupStateMgt2::SetState', 'IOPCGroupStateMgt2::SetName', 'IOPCGroupStateMgt2::CloneGroup',
+        'IOPCGroupStateMgt2::SetKeepAlive', 'IOPCGroupStateMgt2::GetKeepAlive', 'IOPCPublicGroupStateMgt::GetState',
+        'IOPCSyncIO::Read', 'IOPCSyncIO2::Read', 'IOPCSyncIO2::ReadMaxAge', 'IOPCAsyncIO::Read', 'IOPCAsyncIO::Refresh',
+        'IOPCAsyncIO2::Read', 'IOPCAsyncIO2::Refresh2', 'IOPCAsyncIO2::SetEnable', 'IOPCAsyncIO2::GetEnable',
+        'IOPCAsyncIO3::Read', 'IOPCAsyncIO3::Refresh2', 'IOPCAsyncIO3::SetEnable', 'IOPCAsyncIO3::GetEnable',
+        'IOPCAsyncIO3::ReadMaxAge', 'IOPCAsyncIO3::RefreshMaxAge', 'IOPCItemMgt::AddItems',
+        'IOPCItemMgt::ValidateItems',
+        'IOPCItemMgt::RemoveItems', 'IOPCItemMgt::SetActiveState', 'IOPCItemMgt::SetClientHandles',
+        'IOPCItemMgt::SetDatatypes', 'IOPCItemMgt::CreateEnumerator', 'IEnumOPCItemAttributes::Next',
+        'IEnumOPCItemAttributes::Skip', 'IEnumOPCItemAttributes::Reset', 'IEnumOPCItemAttributes::Clone',
+        'IOPCItemProperties::QueryAvailableProperties', 'IOPCItemProperties::GetItemProperties',
+        'IOPCItemProperties::LookupItemIDs', 'IOPCItemDeadbandMgt::SetItemDeadband',
+        'IOPCItemDeadbandMgt::GetItemDeadband', 'IOPCItemDeadbandMgt::ClearItemDeadband',
+        'IOPCItemSamplingMgt::SetItemSamplingRate', 'IOPCItemSamplingMgt::GetItemSamplingRate',
+        'IOPCItemSamplingMgt::ClearItemSamplingRate', 'IOPCItemSamplingMgt::SetItemBufferEnable',
+        'IOPCItemSamplingMgt::GetItemBufferEnable', 'IOPCBrowse::GetProperties', 'IOPCBrowse::Browse',
+        'IOPCItemIO::Read', 'IOPCCommon::GetLocaleID', 'IOPCCommon::QueryAvailableLocaleIDs',
+        'IOPCCommon::GetErrorString', 'IOPCServerList::EnumClassesOfCategories', 'IOPCServerList::GetClassDetails',
+        'IOPCServerList::CLSIDFromProgID', 'IOPCServerList2::EnumClassesOfCategories',
+        'IOPCServerList2::GetClassDetails', 'IOPCServerList2::CLSIDFromProgID', 'IOPCEnumGUID::Next',
+        'IOPCEnumGUID::Skip', 'IOPCEnumGUID::Reset', 'IOPCEnumGUID::Clone',
+    ),
+    write=(
+        'IOPCSyncIO::Write', 'IOPCSyncIO2::Write', 'IOPCSyncIO2::WriteVQT', 'IOPCAsyncIO::Write', 'IOPCAsyncIO2::Write',
+        'IOPCAsyncIO3::Write', 'IOPCAsyncIO3::WriteVQT', 'IOPCItemIO::WriteVQT',
+        'IOPCServerPublicGroups::RemovePublicGroup', 'IOPCPublicGroupStateMgt::MoveToPublic',
+    ),
+    other=(
+        'IOPCAsyncIO::Cancel', 'IOPCAsyncIO2::Cancel2', 'IOPCAsyncIO3::Cancel2', 'IOPCCommon::SetLocaleID',
+        'IOPCCommon::SetClientName', 'IOPCDataCallback::OnDataChange', 'IOPCDataCallback::OnReadComplete',
+        'IOPCDataCallback::OnWriteComplete', 'IOPCDataCallback::OnCancelComplete', 'IOPCShutdown::ShutdownRequest',
+    ),
+)
+
 TABLES = {
     'modbus-tcp': MODBUS, 'modbus-rtu': MODBUS, 'modbus-ascii': MODBUS,
     's7comm': S7COMM, 's7comm-plus': S7COMM_PLUS,
     'ethernet-ip': ETHERNET_IP,
+    'hart-ip': HART,
+    'opc-da': OPC_DA,
     'dnp3': DNP3,
     'iec-104': IEC_104, 'iec-101': IEC_104,
     'iec-61850-mms': MMS,

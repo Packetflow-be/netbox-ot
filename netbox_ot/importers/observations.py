@@ -55,10 +55,11 @@ PROTOCOL_NAMES = {
     'spicy_iec104': 'iec-104', 'iec 60870-5-104': 'iec-104', 'mms': 'iec-61850-mms', 'iec61850': 'iec-61850-mms',
     'goose': 'iec-61850-goose',
     'profinet': 'profinet', 'profinet_io_cm': 'profinet', 'spicy_profinet_io_cm': 'profinet',
-    'mqtt': 'mqtt', 'hart-ip': 'hart-ip', 'hart_ip': 'hart-ip',
+    'mqtt': 'mqtt', 'hart-ip': 'hart-ip', 'hart_ip': 'hart-ip', 'spicy_hart_ip_tcp': 'hart-ip',
+    'spicy_hart_ip_udp': 'hart-ip', 'opcda': 'opc-da', 'opc da': 'opc-da',
     'omron fins': 'omron-fins', 'fins': 'omron-fins',
     'rdp': 'rdp', 'ssh': 'ssh', 'telnet': 'telnet', 'vnc': 'vnc', 'rfb': 'vnc', 'http': 'http', 'https': 'https',
-    'ssl': 'https', 'smb': 'smb', 'dns': 'dns', 'ntp': 'ntp', 'snmp': 'snmp', 'syslog': 'syslog',
+    'ssl': 'https', 'smb': 'smb', 'dce_rpc': 'dce-rpc', 'dns': 'dns', 'ntp': 'ntp', 'snmp': 'snmp', 'syslog': 'syslog',
 }
 # Well-known OT ports -> the protocols that use them. Only used to report open ports that no identified
 # service explains; a port never decides the protocol. OPC DA (DCOM, 135) is left out: every Windows host has it.
@@ -73,6 +74,10 @@ BANDS = ('control', 'supervisory', 'operations')
 FLOW_CLASSES = CLASSES + (UNCLASSIFIED,)
 LISTENING = ('server', 'both')
 EVIDENCE_LINES = 50  # request lines kept in a flow's evidence, largest counts first
+# The function the Zeek adapter gives an OPC UA service message it could not read (an encrypted session)
+OPCUA_UNDECODED = 'Undecoded message'
+# Protocols whose calls run on ports the endpoint mapper hands out (the Zeek adapter drops those ports)
+DYNAMIC_PORT_PROTOCOLS = ('dce-rpc', 'opc-da')
 
 
 @dataclass
@@ -136,6 +141,7 @@ class HostPlan:
     uses: set = field(default_factory=set)  # protocols it sent requests in
     open_ports: set = field(default_factory=set)
     role: str = ''  # what the source called it (assets.json "role"), e.g. "PLC (ControlLogix)"
+    scanned_by: set = field(default_factory=set)  # sources that port-scanned it: a target, not a server
 
 
 @dataclass
@@ -354,9 +360,14 @@ def build_plan(assets, flows, summary, outside_zone='Outside', split_zones=None)
     declared_levels = {z['name']: _level(z['purdue_level']) for z in summary.get('zones') or []
                        if z.get('purdue_level') not in (None, '')}
 
+    def band_of(a):
+        # An asset's own level, else its zone's: the PLCs of a level-1 cell network need no address line of their own
+        # to stay in the control part when the cell's HMI (an address line at level 2) is split off
+        return _band(a.get('purdue_level')) or _band(declared_levels.get(a['zone']))
+
     bands = defaultdict(set)
     for a in assets:
-        bands[a['zone']].add(_band(a.get('purdue_level')))
+        bands[a['zone']].add(band_of(a))
     wanted = set(bands) if split_zones is True else set(split_zones or ())
     split = {z for z, b in bands.items() if z in wanted and len(b - {None}) > 1}
     not_split = {}
@@ -365,13 +376,17 @@ def build_plan(assets, flows, summary, outside_zone='Outside', split_zones=None)
             not_split[z] = 'no asset of the input is in this zone'
         else:
             known = sorted(b for b in bands[z] if b)
-            not_split[z] = (f"its assets with a Purdue level are all in one band ({known[0]})" if known
-                            else 'none of its assets has a Purdue level')
+            if known and declared_levels.get(z):
+                not_split[z] = (f"its assets are all in one band ({known[0]}), the zone's level "
+                                f"({declared_levels[z]}) counted for those without their own")
+            else:
+                not_split[z] = (f"its assets with a Purdue level are all in one band ({known[0]})" if known
+                                else 'none of its assets has a Purdue level')
 
     def zone_of(ip):
         if ip not in by_ip:
             return outside_zone
-        base, band = base_of_ip[ip], _band(by_ip[ip].get('purdue_level'))
+        base, band = base_of_ip[ip], band_of(by_ip[ip])
         return f'{base} ({band})' if base in split and band else base
 
     def base_name(name):
@@ -386,8 +401,13 @@ def build_plan(assets, flows, summary, outside_zone='Outside', split_zones=None)
     for name, z in zones.items():
         levels = [float(by_ip[ip]['purdue_level']) for ip in z.member_ips
                   if by_ip[ip].get('purdue_level') not in (None, '')]
-        if declared_levels.get(name):  # the zone's own level (a split part has its own name, so none)
-            levels.append(float(declared_levels[name]))
+        declared = declared_levels.get(name) or ''
+        base = base_of_zone[name]
+        if not declared and base != name and any(by_ip[ip].get('purdue_level') in (None, '') for ip in z.member_ips):
+            # The part that holds the members without a level of their own: they are in it by the zone's level
+            declared = declared_levels.get(base) or ''
+        if declared:  # the zone's own level
+            levels.append(float(declared))
         z.purdue_level = _level(min(levels)) if levels else ''
         z.declared_type = declared_types.get(name) or declared_types.get(base_of_zone[name]) or ''
         z.split_from = base_of_zone[name] if base_of_zone[name] != name else ''
@@ -451,7 +471,7 @@ def build_plan(assets, flows, summary, outside_zone='Outside', split_zones=None)
                 iz.unclassified += r.count
                 iz.unclassified_senders.add(r.src)
             for ip in (r.src, r.dst):
-                iz.levels[ip] = _level(by_ip.get(ip, {}).get('purdue_level'))
+                iz.levels[ip] = _level(by_ip.get(ip, {}).get('purdue_level')) or declared_levels.get(zs, '')
     inside = dict(sorted(inside.items(),
                          key=lambda kv: (-kv[1].modifying, -kv[1].unclassified, -kv[1].requests, kv[0])))
     ot_pairs = {(key[0], key[1]) for key in ot}
@@ -477,9 +497,8 @@ def build_plan(assets, flows, summary, outside_zone='Outside', split_zones=None)
     scans = defaultdict(list)
     for scan in summary.get('scans', []):
         src, dst = base_name(scan.get('from') or outside_zone), base_name(scan.get('to') or outside_zone)
-        scans[(src, dst)].append(f"Port scan from {scan['ip']}: {scan['ports']} TCP ports tried on {scan['hosts']} "
-                                 f"host(s). What it reached counts as \"port scan\" requests without ports; its "
-                                 f"requests in a protocol log are listed as they are.")
+        scans[(src, dst)].append(scan)
+    scan_lines = {pair: _scan_lines(found) for pair, found in scans.items()}
 
     keys = list(ot) + [(s, d, '', ConnectionChoices.CLIENT_SERVER, '') for s, d in headers if (s, d) not in ot_pairs]
     plans = []
@@ -497,7 +516,7 @@ def build_plan(assets, flows, summary, outside_zone='Outside', split_zones=None)
                 lines.append(headers[(src, dst)])
         else:
             lines = [f'Passively seen: no identified request. {headers[(src, dst)]}']
-        lines += scans.get((base_of_zone.get(src, src), base_of_zone.get(dst, dst)), [])
+        lines += scan_lines.get((base_of_zone.get(src, src), base_of_zone.get(dst, dst)), [])
         if connection == ConnectionChoices.BROKERED:
             brokers = ', '.join(dict.fromkeys(r.broker for r in crossing))
             lines.append(f'Through the broker {brokers} in {broker_zone}: {src} publishes, {dst} subscribes.')
@@ -514,6 +533,14 @@ def build_plan(assets, flows, summary, outside_zone='Outside', split_zones=None)
         if unclassified:
             lines.append('May change the destination, requests nobody could classify (check what they do): '
                          + '; '.join(f"{by_ip.get(ip, {}).get('role') or 'unknown'} ({ip})" for ip in unclassified))
+        encrypted = sum(r.count for r in crossing if r.protocol == 'opc-ua' and r.func == OPCUA_UNDECODED)
+        if encrypted:
+            lines.append(f'OPC UA: {encrypted} message(s) in encrypted sessions (SignAndEncrypt, as recommended): the '
+                         f'service is not visible in the capture, so what the client does stays to be decided.')
+        dynamic = sum(r.count for r in crossing if r.protocol in DYNAMIC_PORT_PROTOCOLS and not r.port_mapping)
+        if dynamic:
+            lines.append(f'{dynamic} call(s) on dynamic ports, which the endpoint mapper (tcp/135) hands out per '
+                         f'call: counted without their port.')
         unknown = sorted({r.proto for r in crossing if not r.protocol and r.proto != 'port scan'})
         if unknown:
             lines.append(f"Protocol not recognised: {', '.join(unknown)}")
@@ -540,6 +567,21 @@ def build_plan(assets, flows, summary, outside_zone='Outside', split_zones=None)
                       unidentified_ports=_unidentified_ports(assets, services),
                       hosts=_plan_hosts(assets, requests, {a['ip']: zone_of(a['ip']) for a in assets}),
                       inside=inside, not_split=not_split)
+
+
+SCAN_LINES = 2  # scanners named one by one on a flow; more become one line
+
+
+def _scan_lines(scans):
+    """The evidence lines for the port scans between two zones: one per scanner, or one for all of them."""
+    note = ('What it reached counts as "port scan" requests without ports; its requests in a protocol log are listed '
+            'as they are, except on a port the protocol does not use by default (a parser misreading a probe).')
+    if len(scans) <= SCAN_LINES:
+        return [f"Port scan from {scan['ip']}: {scan['ports']} TCP ports tried on {scan['hosts']} host(s). {note}"
+                for scan in scans]
+    shown = ', '.join(f"{scan['ip']} ({scan['ports']} ports)" for scan in scans[:3])
+    return [f"{len(scans)} port scans, the largest from {shown} and {len(scans) - 3} more (the import's report lists "
+            f"them all). {note.replace('it reached', 'they reached').replace('its requests', 'their requests')}"]
 
 
 def inside_zone_advice(iz):
@@ -588,6 +630,10 @@ def _plan_hosts(assets, requests, zone_of_ip):
             continue
         host(r.src).peers.add(r.dst)
         host(r.dst).peers.add(r.src)
+        if r.proto == 'port scan':
+            host(r.dst).scanned_by.add(r.src)
+            host(r.src).uses.add(label)
+            continue
         if r.connection == ConnectionChoices.REVERSE_CONNECT:
             # The source listens on the port and the destination connects to it, then answers its requests
             host(r.dst).serves.add(label)
@@ -663,12 +709,13 @@ def unknown_assets(plan, site, vrf=None):
             'open_ports': ', '.join(str(p) for p in sorted(h.open_ports)),
             'role': h.role,
             'purdue_level': plan.asset_levels.get(ip, ''),
+            'scanned_by': ', '.join(sorted(h.scanned_by, key=ipaddress.ip_address)),
         })
     return sorted(rows, key=lambda r: (not r['zone'], r['private'] == 'no', ipaddress.ip_address(r['ip'])))
 
 
 UNKNOWN_COLUMNS = ('ip', 'zone', 'role', 'purdue_level', 'private', 'first_seen', 'last_seen', 'peers', 'serves',
-                   'uses', 'open_ports')
+                   'uses', 'open_ports', 'scanned_by')
 
 
 # The files of --unknown-import, in the order NetBox imports them, with their columns
@@ -725,6 +772,8 @@ def unknown_import_rows(plan, site, vrf=None, role=None, device_type=None):
             seen.append(f"seen {row['first_seen'][:10]}..{row['last_seen'][:10]}")
         if row['serves']:
             seen.append(f"serves {row['serves']}")
+        if row['scanned_by']:
+            seen.append(f"target of a port scan from {row['scanned_by']}")
         prefix = Prefix.objects.filter(vrf=vrf, prefix__net_contains_or_equals=ip).order_by(
             '-prefix__net_mask_length').first()
         devices.append({
@@ -1041,6 +1090,16 @@ def apply_plan(plan, site, vrf=None, log=print, move=False):
                 f'in this input; the split holds on the next import only with the same zone map or levels, or once '
                 f'they exist (--unknown-import)')
     for base, parts in sorted(split_from.items()):
+        kept = plan.zones[base].member_ips if base in plan.zones else []
+        if kept:
+            # Hosts without a Purdue level (and no zone level to go by) stay in the zone the others were split from
+            stats['hosts left in a split zone without a Purdue level'] += len(kept)
+            shown = ', '.join(sorted(kept, key=ipaddress.ip_address)[:5]) + (
+                f' and {len(kept) - 5} more' if len(kept) > 5 else '')
+            log(f"zone {base} keeps {len(kept)} host(s) without a Purdue level after the split into "
+                f"{', '.join(sorted(parts))}: {shown}. Give them a level (an address line in the zone map, a level on "
+                f"the zone's network line, or in NetBox) to place them in a part")
+            continue
         original = Zone.objects.filter(site=site, name=base).first()
         if original is not None and not original.devices.exists() and not original.virtual_machines.exists():
             stats['zones left without members by a split'] += 1

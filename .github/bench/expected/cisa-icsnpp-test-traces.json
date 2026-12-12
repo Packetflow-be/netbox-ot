@@ -51,11 +51,26 @@
       "unclassified": {}
     },
     "hart-ip": {
-      "requests": 2800,
+      "requests": 1392,
       "access": {
-        "no function": 2800
+        "other": 1286,
+        "read": 67,
+        "unclassified": 21,
+        "write": 18
       },
-      "unclassified": {}
+      "unclassified": {
+        "unknown-0x1f": 4,
+        "unknown-0x5f": 2,
+        "unknown-0x67": 2,
+        "unknown-0x68": 2,
+        "unknown-0x69": 2,
+        "unknown-0x6b": 2,
+        "unknown-0x6c": 2,
+        "unknown-0x6d": 2,
+        "unknown-0x214": 1,
+        "unknown-0x215": 1,
+        "unknown-0x216": 1
+      }
     },
     "http": {
       "requests": 93,

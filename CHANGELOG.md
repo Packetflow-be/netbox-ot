@@ -3,6 +3,48 @@
 Each release opens with what kind of release it is. Breaking changes are listed under **Breaking Changes**.
 Numbers link to the issue or pull request on GitHub; entries without a number predate the public repository.
 
+## Unreleased
+
+### Enhancements
+
+- **Zeek: HART-IP commands** ([#67](https://github.com/Packetflow-be/netbox-ot/issues/67)): requests from ICSNPP's
+  `hart_ip_general` (the HART command of a Token Passing PDU, else the message) and `hart_ip_direct_pdu_command`
+  (the commands of a Direct PDU), responses and publish messages left out, with a table of the HART universal and
+  common-practice commands: *Write Polling Address*, range, damping, unit and tag writes and trims are write,
+  fixed current mode, device reset and *Lock Device* control. Until now every HART-IP request had no function and
+  no class. Commands ICSNPP has no name for (device-specific ones, common-practice commands above 89) stay
+  unclassified, so after a re-import a HART-IP flow into a control zone
+  that carries them is an `undecided-into-control` finding. conn.log's `spicy_hart_ip_tcp`/`_udp` are HART-IP.
+- **Zeek: DCE-RPC and OPC DA** ([#67](https://github.com/Packetflow-be/netbox-ot/issues/67)): Zeek's `dce_rpc.log`
+  is read, and DCE-RPC is a flow protocol of its own (*DCE-RPC (MS-RPC)*, tcp/135) instead of an unidentified
+  flow. A call on an OPC DA or OPC common interface, which Zeek logs by IID and opnum, is an OPC DA request with
+  its method (`IOPCSyncIO::Write`: write) from the OPC Foundation's IDL. Calls on the dynamic ports the endpoint
+  mapper hands out are counted without their port, so a WMI flow lists tcp/135 rather than every ephemeral port.
+  A re-import creates the DCE-RPC and OPC DA flows next to the unidentified ones an earlier import made from the
+  same traffic; those stay until someone deletes them.
+- **Zeek: `--suggest-zone-map` on spoofed traffic** ([#67](https://github.com/Packetflow-be/netbox-ot/issues/67)):
+  reserved addresses (240.0.0.0/4, 0.0.0.0/8) count as public, and networks whose hosts only sent connections
+  nobody answered are summed up in one line instead of one draft line each. Identified industrial protocols lead
+  each network's services.
+- **Split by the zone's level** ([#67](https://github.com/Packetflow-be/netbox-ot/issues/67)): for `--split`, an
+  asset without a Purdue level of its own takes its zone's level (a network line of the zone map, summary.json
+  `zones`), so the documented example (PLC network at level 1, HMI on an address line at level 2) splits on a first
+  import. The level is still not written to the device.
+- **Evidence wording** ([#67](https://github.com/Packetflow-be/netbox-ot/issues/67)): more than two port scans
+  between two zones become one evidence line; an encrypted OPC UA session says that its service is not visible;
+  a scanned host is *target of a port scan from ...* in the import output, the unknown-host report (new column
+  `scanned_by`) and the bulk-import descriptions, no longer *serves port scan*.
+- **Capture clock warning** ([#67](https://github.com/Packetflow-be/netbox-ot/issues/67)): the import warns when
+  flows were first seen before 2000 (a capture device whose clock was never set).
+
+### Fixes
+
+- **Zeek: no industrial services from a scanner's probes** ([#67](https://github.com/Packetflow-be/netbox-ot/issues/67)):
+  a detected scanner's protocol-log request on a port the protocol does not use by default (ICSNPP's HART-IP
+  misreading a probe to tcp/135) joins its port scan instead of creating a server service.
+- **Split message** ([#67](https://github.com/Packetflow-be/netbox-ot/issues/67)): a zone that keeps hosts without a
+  Purdue level after a split is reported with those hosts, no longer as *has no members left*.
+
 ## 0.8.0 (2026-11-20)
 
 Minor release with one breaking change, enhancements, fixes and new features: the importer fails closed on

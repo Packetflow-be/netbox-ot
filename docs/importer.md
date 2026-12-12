@@ -84,11 +84,13 @@ plant only, and the unknown-host files do not collide with another plant's addre
   `ZONE (control)` (levels 0-1), `ZONE (supervisory)` (2) and `ZONE (operations)` (3 and up), so the
   paths between them become flows (e.g. an engineering laptop writing to a PLC in the same cell).
   Traffic counted for the whole zone goes to the part its OT requests point at, else to the most
-  critical part. `--split-all` does this for every mixed zone. A split needs the assets' own levels: from
-  assets.json, an address line in the zone map, or the level the NetBox device or VM already has. When a zone
-  cannot be split, the import says why. It also says which hosts of a split part are not devices in NetBox
-  yet (their levels live only in this input, so the next import needs the same zone map until they exist) and
-  when the zone that was split is left without members.
+  critical part. `--split-all` does this for every mixed zone. A split needs the assets' levels: their own
+  from assets.json, an address line in the zone map, or the level the NetBox device or VM already has; an asset
+  without one takes the zone's own level (summary.json `zones`, a network line of the zone map) for the split.
+  When a zone cannot be split, the import says why. It also says which hosts of a split part are not devices in
+  NetBox yet (their levels live only in this input, so the next import needs the same zone map until they
+  exist), which hosts stay in the zone that was split because they have no level at all, and when that zone is
+  left without members.
 - `--move`: when the input puts a device or VM in another zone than before, drop it from its old zone.
   Without it the asset stays in both and the import lists each one (a parent or sub-zone does not count).
 - `--dry-run` shows what would change and writes nothing.
