@@ -141,7 +141,7 @@ PLUGINS_CONFIG = {
 
 | Setting | Default | What it does |
 |---|---|---|
-| `create_custom_fields` | `True` | After `migrate`, create the custom fields `ot_purdue_level` (devices, VMs), `ot_sl_capability` (devices, device types) and `ot_firmware_version` (devices, modules) if they don't exist. Existing fields are never changed, so you may relabel them. Set `False` to manage them yourself. |
+| `create_custom_fields` | `True` | After `migrate`, create the custom fields `ot_purdue_level` (devices, VMs), `ot_sl_capability` (devices, device types), `ot_firmware_version` (devices, modules), `ot_importance` (devices, VMs, device roles) and `ot_owner`, `ot_supplier`, `ot_support_contract` (devices, VMs) if they don't exist. Existing fields are never changed, so you may relabel them. Set `False` to manage them yourself. |
 | `access_map_max_level` | `"2"` | The access map shows flows into zones at this Purdue level or below unless the user picks another level. One of `"0"`, `"1"`, `"2"`, `"3"`, `"3.5"`, `"4"`, `"5"`. |
 | `stale_after_days` | `90` | A flow whose *last seen* is this many days before the latest observation at its site is listed under *Needs attention* and by the checks. Measured from the site's latest observation, not from today, so a plant imported from an old capture is not all stale. |
 | `risk_matrix` | `None` | The organisation's risk matrix (likelihood by impact) for risk assessments; see [Risk assessments](risk-assessments.md#your-own-matrix). `None` is a common 5 x 5. |

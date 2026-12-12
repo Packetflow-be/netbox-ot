@@ -6,8 +6,16 @@ from netbox.plugins import PluginTemplateExtension
 
 from . import lifecycle
 from .accessmap import verdict_order
-from .choices import PurdueLevelChoices
-from .customfields import get_firmware_version, get_purdue_level
+from .choices import ImportanceChoices, PurdueLevelChoices
+from .customfields import (
+    get_contacts,
+    get_firmware_version,
+    get_importance,
+    get_owner_id,
+    get_purdue_level,
+    get_supplier_id,
+    get_support_contract,
+)
 from .models import Conduit, Fieldbus, Flow, IndustrialService, Zone
 
 PANEL_FLOWS = 20
@@ -37,7 +45,7 @@ class AssetOTPanel(PluginTemplateExtension):
         is_device = obj._meta.model_name == 'device'
         zones = list(Zone.objects.restrict(user, 'view').filter(
             Q(devices=obj) if is_device else Q(virtual_machines=obj)
-        ).select_related('site'))
+        ).select_related('site', 'accountable'))
         flows, flow_count, hop_flows, own_flows = [], 0, [], False
         if user.has_perm('netbox_ot.view_flow'):
             visible = Flow.objects.restrict(user, 'view')
@@ -72,7 +80,22 @@ class AssetOTPanel(PluginTemplateExtension):
         if is_device:
             firmware = get_firmware_version(obj)
             end = lifecycle.end_of_support([obj]).get(obj.pk)
+        importance, importance_role = get_importance(obj)
+        contacts, hidden = get_contacts((get_owner_id(obj), get_supplier_id(obj)), user)
+        owner, supplier = contacts.get(get_owner_id(obj)), contacts.get(get_supplier_id(obj))
+        # An owner of its own the user may not view is still the owner: no zone's person in its place
+        owner_hidden = get_owner_id(obj) in hidden
+        zone_owners = [z for z in zones if z.accountable_id] if owner is None and not owner_hidden else []
         return self.render('netbox_ot/inc/asset_panel.html', extra_context={
+            'importance': importance,
+            'importance_label': dict(ImportanceChoices.CHOICES).get(importance, importance),
+            'importance_color': ImportanceChoices.colors.get(importance),
+            'importance_role': importance_role,
+            'owner': owner,
+            'owner_hidden': owner_hidden,
+            'zone_owners': zone_owners,
+            'supplier': supplier,
+            'support_contract': get_support_contract(obj),
             'zones': zones,
             'flows': flows,
             'own_flows': own_flows,

@@ -1,13 +1,14 @@
 """
 The zone and conduit register of a site: the audit deliverable. One structure, rendered as HTML (printable),
-CSV (one file per table) and JSON (REST API).
+CSV (one file per table) and JSON (REST API). Its asset table lists every device and virtual machine in a zone
+with what an asset inventory asks per asset: importance, owner, supplier, support contract.
 """
 import csv
 import io
 import re
 
 from django.db import models
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.utils import timezone
 
 from dcim.models import Device
@@ -17,13 +18,26 @@ from virtualization.models import VirtualMachine
 
 from . import __version__, lifecycle, sl
 from .checks import run_checks, summary
-from .customfields import get_purdue_level
+from .choices import ImportanceChoices
+from .customfields import (
+    get_contacts,
+    get_firmware_version,
+    get_importance,
+    get_owner_id,
+    get_purdue_level,
+    get_supplier_id,
+    get_support_contract,
+)
 from .models import Conduit, Flow, FlowHop, RiskAssessment, Zone
 
 ZONE_COLUMNS = (
     'zone', 'type', 'purdue_level', 'parent', 'sl_target', 'sl_achieved', 'accountable', 'wireless',
     'temporary_devices', 'devices', 'end_of_support', 'virtual_machines', 'prefixes', 'risk_assessment',
     'residual_risk', 'tolerable_risk', 'next_review', 'description',
+)
+ASSET_COLUMNS = (
+    'asset', 'kind', 'zones', 'role', 'purdue_level', 'importance', 'importance_from', 'owner', 'owner_from',
+    'supplier', 'support_contract', 'firmware', 'end_of_support',
 )
 CONDUIT_COLUMNS = (
     'conduit', 'zones', 'sl_target', 'sl_achieved', 'enforced_by', 'accountable', 'flows', 'not_allowed',
@@ -74,10 +88,13 @@ def build_register(site, user=None):
     def related(lookup, queryset):
         # Object permissions only filter the top-level queryset: the lists inside a zone, conduit or flow (its
         # devices, zones, flows, hops) are limited to what the user may view as well
-        return RestrictedPrefetch(lookup, user, 'view', queryset=queryset) if user is not None else lookup
+        if user is None:
+            return Prefetch(lookup, queryset=queryset)
+        return RestrictedPrefetch(lookup, user, 'view', queryset=queryset)
 
     zones = visible(Zone.objects.filter(site=site)).select_related('parent', 'accountable').prefetch_related(
-        related('devices', Device.objects.all()), related('virtual_machines', VirtualMachine.objects.all()),
+        related('devices', Device.objects.select_related('role')),
+        related('virtual_machines', VirtualMachine.objects.select_related('role')),
         related('prefixes', Prefix.objects.all()), related('risk_assessments', RiskAssessment.objects.all()))
     conduits = visible(Conduit.objects.filter(zones__site=site) | Conduit.objects.filter(site=site)).distinct()
     conduits = conduits.select_related('accountable').prefetch_related(
@@ -140,18 +157,59 @@ def build_register(site, user=None):
             '_object': f,
         })
     findings = run_checks(site=site, user=user)
+    asset_rows = _asset_rows(zones, ends, user)
     requirement_rows = _requirement_rows(zones, conduits, visible)
     return {
         'site': site,
         'generated': timezone.now(),
         'version': __version__,
         'zones': zone_rows,
+        'assets': asset_rows,
         'conduits': conduit_rows,
         'flows': flow_rows,
         'requirements': requirement_rows,
         'findings': findings,
         'summary': summary(findings),
     }
+
+
+def _asset_rows(zones, ends, user):
+    """
+    One row per device and virtual machine in the zones. The owner is the asset's own, else the accountable
+    person of its zones; the importance its own, else its role's. An owner of its own that the user may not view
+    stays the asset's (owner empty, owner_from 'asset'): the zone's person is not shown in its place.
+    """
+    assets = {}
+    for z in zones:
+        for obj in list(z.devices.all()) + list(z.virtual_machines.all()):
+            assets.setdefault((obj._meta.model_name, obj.pk), (obj, []))[1].append(z)
+    contacts, hidden = get_contacts(
+        (i for obj, _zones in assets.values() for i in (get_owner_id(obj), get_supplier_id(obj))), user)
+    labels = dict(ImportanceChoices.CHOICES)
+    rows = []
+    for (kind, _pk), (obj, in_zones) in sorted(assets.items(), key=lambda item: (item[1][0].name or '', item[0])):
+        importance, from_role = get_importance(obj)
+        owner = contacts.get(get_owner_id(obj))
+        owner_from = 'asset' if owner or get_owner_id(obj) in hidden else ''
+        if owner is None and not owner_from:
+            accountable = list(dict.fromkeys(str(z.accountable) for z in in_zones if z.accountable_id))
+            owner, owner_from = ', '.join(accountable), 'zone' if accountable else ''
+        end = ends.get(obj.pk) if kind == 'device' else None
+        rows.append({
+            'asset': obj.name or str(obj), 'kind': 'device' if kind == 'device' else 'virtual machine',
+            'zones': ', '.join(z.name for z in in_zones), 'role': obj.role.name if obj.role_id else '',
+            'purdue_level': get_purdue_level(obj),
+            'importance': str(labels.get(importance, importance)),
+            'importance_from': ('role' if from_role else 'asset') if importance else '',
+            'importance_code': importance,
+            'owner': str(owner or ''), 'owner_from': owner_from,
+            'supplier': str(contacts.get(get_supplier_id(obj)) or ''),
+            'support_contract': get_support_contract(obj),
+            'firmware': get_firmware_version(obj) if kind == 'device' else '',
+            'end_of_support': end.date.isoformat() if end else '',
+            '_object': obj,
+        })
+    return rows
 
 
 def _requirement_key(requirement):
@@ -200,8 +258,8 @@ def _requirement_rows(zones, conduits, visible):
 
 
 def register_csv(register, table):
-    """One table of the register ('zones', 'conduits', 'flows' or 'requirements') as CSV text."""
-    columns = {'zones': ZONE_COLUMNS, 'conduits': CONDUIT_COLUMNS, 'flows': FLOW_COLUMNS,
+    """One table of the register ('zones', 'assets', 'conduits', 'flows' or 'requirements') as CSV text."""
+    columns = {'zones': ZONE_COLUMNS, 'assets': ASSET_COLUMNS, 'conduits': CONDUIT_COLUMNS, 'flows': FLOW_COLUMNS,
                'requirements': REQUIREMENT_COLUMNS}[table]
     out = io.StringIO()
     writer = csv.DictWriter(out, fieldnames=columns, extrasaction='ignore')
@@ -220,6 +278,7 @@ def register_json(register):
         'generated': register['generated'].isoformat(),
         'plugin_version': register['version'],
         'zones': clean(register['zones']),
+        'assets': clean(register['assets']),
         'conduits': clean(register['conduits']),
         'flows': clean(register['flows']),
         'requirements': clean(register['requirements']),

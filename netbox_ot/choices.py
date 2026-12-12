@@ -353,6 +353,21 @@ class RiskLevelChoices(ChoiceSet):
     )
 
 
+class ImportanceChoices(ChoiceSet):
+    """How much the operation depends on an asset: what stops when it fails or is tampered with."""
+    LOW = 'low'
+    MEDIUM = 'medium'
+    HIGH = 'high'
+    CRITICAL = 'critical'
+
+    CHOICES = (
+        Choice(LOW, _('Low'), color='green'),
+        Choice(MEDIUM, _('Medium'), color='yellow'),
+        Choice(HIGH, _('High'), color='orange'),
+        Choice(CRITICAL, _('Critical'), color='red'),
+    )
+
+
 class ThreatSourceChoices(ChoiceSet):
     """Who or what a threat scenario starts from (IEC 62443-3-2 identifies threats by their source)."""
     INSIDER = 'insider'

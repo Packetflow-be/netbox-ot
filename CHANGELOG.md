@@ -3,6 +3,18 @@
 Each release opens with what kind of release it is. Breaking changes are listed under **Breaking Changes**.
 Numbers link to the issue or pull request on GitHub; entries without a number predate the public repository.
 
+## Unreleased
+
+### Features
+
+- **Asset table in the zone register**: one row per device and virtual machine in a zone, with importance, owner,
+  supplier, support contract, firmware and end of support, on the page, as CSV (`?export=assets`) and in the
+  register's JSON (`assets`). Four custom fields, created after `migrate` like the others: `ot_importance` (low,
+  medium, high, critical) on devices, virtual machines and device roles, and `ot_owner`, `ot_supplier` (NetBox
+  contacts) and `ot_support_contract` on devices and virtual machines. Importance on a device role is the
+  starting value for its assets; an asset without an owner of its own shows the accountable person of its zone.
+  The *OT* panel on devices and virtual machines shows the same. `ot_demo` fills them. No migrations.
+
 ## 0.8.0 (2026-11-20)
 
 Minor release with one breaking change, enhancements, fixes and new features: the importer fails closed on

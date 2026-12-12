@@ -6,6 +6,25 @@
       <th scope="row">{% trans "Purdue level" %}</th>
       <td>{% if purdue_level %}{% badge purdue_level_label bg_color=purdue_level_color %}{% else %}{{ ''|placeholder }}{% endif %}</td>
     </tr>
+    <tr>
+      <th scope="row">{% trans "Importance" %}</th>
+      <td>{% if importance %}{% badge importance_label bg_color=importance_color %}{% if importance_role %} <span class="text-muted small">{% trans "from role" %} {{ importance_role }}</span>{% endif %}{% else %}{{ ''|placeholder }}{% endif %}</td>
+    </tr>
+    <tr>
+      <th scope="row">{% trans "Owner" %}</th>
+      <td>
+        {% if owner %}{{ owner|linkify }}
+        {% elif owner_hidden %}<span class="text-muted">{% trans "Not visible to you" %}</span>
+        {% elif zone_owners %}{% for zone in zone_owners %}{{ zone.accountable|linkify }} <span class="text-muted small">{% trans "accountable for" %} {{ zone }}</span>{% if not forloop.last %}<br>{% endif %}{% endfor %}
+        {% else %}{{ ''|placeholder }}{% endif %}
+      </td>
+    </tr>
+    {% if supplier or support_contract %}
+      <tr>
+        <th scope="row">{% trans "Supplier" %}</th>
+        <td>{% if supplier %}{{ supplier|linkify }}{% endif %}{% if support_contract %} <span class="text-muted small">{{ support_contract }}</span>{% endif %}</td>
+      </tr>
+    {% endif %}
     {% if firmware %}
       <tr>
         <th scope="row">{% trans "Firmware" %}</th>

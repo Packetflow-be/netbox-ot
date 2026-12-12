@@ -32,6 +32,12 @@
 - **Purdue level on devices and VMs** as a custom field (`ot_purdue_level`, group "IEC 62443"), and
   **SL-C** (security level capability) on devices and device types (`ot_sl_capability`, e.g.
   `2,2,2,1,2,1,1`; a device's own value overrides its type's).
+- **What an asset register asks per asset**, as custom fields on devices and VMs (group "Asset register"):
+  **importance** (`ot_importance`: low, medium, high, critical; what stops when the asset fails), **owner**
+  (`ot_owner`, a NetBox contact), **supplier** (`ot_supplier`, the supplier or integrator that maintains it, a
+  contact) and **support contract** (`ot_support_contract`, a reference). Importance can also be set on a
+  **device role** as the starting value for every device and VM with that role; an asset's own value overrides
+  it. An asset without an owner of its own falls back to the accountable person of its zone.
 - An **OT panel on device and VM pages**: the asset's Purdue level, its zones and their flows,
   the conduits it enforces, the flows that run through it, its industrial services and the buses it is
   gateway for.

@@ -1349,7 +1349,7 @@ class SiteRegisterView(generic.ObjectView):
             response = HttpResponse(rules_csv(rules), content_type='text/csv; charset=utf-8')
             response['Content-Disposition'] = f'attachment; filename="{site.slug}-ot-firewall-rules.csv"'
             return response
-        if table in ('zones', 'conduits', 'flows', 'requirements'):
+        if table in ('zones', 'assets', 'conduits', 'flows', 'requirements'):
             site = self.get_object(**kwargs)
             data = register_csv(build_register(site, user=request.user), table)
             response = HttpResponse(data, content_type='text/csv; charset=utf-8')
