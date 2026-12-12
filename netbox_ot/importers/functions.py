@@ -245,7 +245,8 @@ PROFINET_IO = _table(
 # the names of the HART specifications and the command numbers. ICSNPP logs command 58 (Write Unit Tag,
 # Descriptor, Date) under the name of command 57 and command 83 (Reset Device Variable Trim) under that of 82, so
 # those names take the class that changes the device. Command 77 (Send Command to Sub-Device) carries another
-# command, device-specific commands (128-253) and the 16-bit commands above 89 are not in the table: unclassified.
+# command; what ICSNPP has no name for ("unknown-0x67": device-specific commands, common-practice commands above
+# 89) is not in the table: unclassified.
 HART = _table(
     read=(
         'Read Unique Identifier', 'Read Primary Variable', 'Read Loop Current', 'Read Dynamic Variable',

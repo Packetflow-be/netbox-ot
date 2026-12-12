@@ -135,8 +135,9 @@ functions.
 to 89): *Write Polling Address*, the range, damping, unit and tag writes and the trims are write, *Enter/Exit Fixed
 Current Mode*, *Perform Device Reset* and *Lock Device* control. ICSNPP logs command 58 (*Write Unit Tag,
 Descriptor, Date*) under the name of command 57 and command 83 (*Reset Device Variable Trim*) under that of 82,
-so those names count as write. Device-specific commands, the 16-bit commands above 89 (`unknown-0x...`) and
-*Send Command to Sub-Device*, which carries another command, stay unclassified.
+so those names count as write. The commands ICSNPP has no name for (`unknown-0x...`: device-specific commands
+and the common-practice commands above 89, such as the burst mode settings 103 to 109) and *Send Command to
+Sub-Device*, which carries another command, stay unclassified.
 
 **DCE-RPC and OPC DA.** Zeek's `dce_rpc.log` names the interface and operation of every call it knows
 (`IWbemServices::ExecQuery`: WMI), and the protocol is DCE-RPC. Zeek has no names for the OPC Foundation's

@@ -12,7 +12,8 @@ Numbers link to the issue or pull request on GitHub; entries without a number pr
   (the commands of a Direct PDU), responses and publish messages left out, with a table of the HART universal and
   common-practice commands: *Write Polling Address*, range, damping, unit and tag writes and trims are write,
   fixed current mode, device reset and *Lock Device* control. Until now every HART-IP request had no function and
-  no class. Device-specific commands stay unclassified, so after a re-import a HART-IP flow into a control zone
+  no class. Commands ICSNPP has no name for (device-specific ones, common-practice commands above 89) stay
+  unclassified, so after a re-import a HART-IP flow into a control zone
   that carries them is an `undecided-into-control` finding. conn.log's `spicy_hart_ip_tcp`/`_udp` are HART-IP.
 - **Zeek: DCE-RPC and OPC DA** ([#67](https://github.com/Packetflow-be/netbox-ot/issues/67)): Zeek's `dce_rpc.log`
   is read, and DCE-RPC is a flow protocol of its own (*DCE-RPC (MS-RPC)*, tcp/135) instead of an unidentified
